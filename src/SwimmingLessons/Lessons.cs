@@ -1,0 +1,278 @@
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx.Bootstrap;
+using BepInEx.Configuration;
+using GameNetcodeStuff;
+using HarmonyLib;
+using LethalLib.Modules;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace SwimmingLessonsMod
+{
+    /// <summary>One lesson the crew can buy: Swimming Lessons (water) or Sand Lessons (quicksand).
+    /// Sold one of two ways, chosen when the game starts:
+    /// - Lategame Upgrades installed: as one of its shared one-time upgrades, in its own menu (<see cref="LguBridge"/>).
+    /// - otherwise: as a game store upgrade (LethalLib, a ship upgrade that spawns nothing: unlockableType 1, spawnPrefab
+    ///   off, no prefab), so the game's own code buys it, tells every player, saves it and clears it when the crew is fired.
+    /// The host's NeedX and Price settings are sent to every client.</summary>
+    internal class Lesson
+    {
+        internal string Name, Word, Short, About, Bought;
+        internal ConfigEntry<bool> NeedEntry;
+        internal ConfigEntry<int> PriceEntry;
+        internal UnlockableItem Item;
+        internal TerminalNode BuyNode1, BuyNode2, InfoNode, FreeNode;
+
+        internal bool? HostNeed;
+        internal int? HostPrice;
+        internal bool? LastOwned;
+
+        internal bool Need => Lessons.IsHost ? NeedEntry.Value : HostNeed ?? NeedEntry.Value;
+        internal int Price => Lessons.IsHost ? PriceEntry.Value : HostPrice ?? PriceEntry.Value;
+
+        internal int Id => StartOfRound.Instance == null || Item == null ? -1
+            : StartOfRound.Instance.unlockablesList.unlockables.FindIndex(u => u != null && u.unlockableName == Name);
+
+        /// <summary>Bought: in Lategame Upgrades' list of active upgrades, or the game's upgrade is unlocked.</summary>
+        internal bool Owned
+        {
+            get
+            {
+                if (Lessons.UseLgu) return LguBridge.Active(Name);
+                int id = Id;
+                return id >= 0 && StartOfRound.Instance.unlockablesList.unlockables[id].hasBeenUnlockedByPlayer;
+            }
+        }
+
+        /// <summary>Sold in the store (or Lategame Upgrades' menu): Swimming Lessons controls swimming and this lesson isn't free.</summary>
+        internal bool Sold => Lessons.Control == Api.Control.SwimmingLessons && Need;
+
+        internal bool CanUse
+        {
+            get
+            {
+                if (!Plugin.On) return false;
+                switch (Lessons.Control)
+                {
+                    case Api.Control.Free: return true;
+                    case Api.Control.OtherMod:
+                        try { return Api.OtherModUnlocks == null || Api.OtherModUnlocks(Name); }
+                        catch { return true; }
+                    default: return !Need || Owned;
+                }
+            }
+        }
+
+        /// <summary>What buying it says when it isn't sold.</summary>
+        internal string NotSoldText => Lessons.Control == Api.Control.OtherMod
+            ? $"{Name} aren't sold on this ship: {Api.OtherModName} decides who can use them.\n\n"
+            : $"No need: everyone on this ship already has {Name}.\n\n";
+    }
+
+    [HarmonyPatch]
+    internal static class Lessons
+    {
+        internal const string LguGuid = "com.malco.lethalcompany.moreshipupgrades";
+        const string AskMsg = Plugin.Guid + ".ask", SettingsMsg = Plugin.Guid + ".settings";
+
+        internal static Lesson Swim, Sand;
+        internal static IEnumerable<Lesson> All => new[] { Swim, Sand };
+        internal static bool UseLgu;
+        internal static bool IsHost => NetworkManager.Singleton == null || NetworkManager.Singleton.IsServer;
+        static bool heardHost;
+        internal static bool HeardHost => IsHost || heardHost;
+        static Api.Control? hostControl;
+        /// <summary>Who controls swimming: the host's choice (see <see cref="Api"/>).</summary>
+        internal static Api.Control Control => IsHost ? Api.ControlledBy : hostControl ?? Api.ControlledBy;
+
+        internal static void Register()
+        {
+            Swim = new Lesson
+            {
+                Name = "Swimming Lessons", Word = "swimming", NeedEntry = Plugin.NeedSwim, PriceEntry = Plugin.SwimPrice,
+                Short = "Swim: hold Jump in water to rise and float, swim faster, and climb out onto banks.",
+                About = "The whole crew learns to swim. In water, hold Jump to rise to the surface and stay there, swim faster than wading, and hold Jump while moving into a bank or ledge to climb out.",
+                Bought = "The crew can swim now. In water, hold Jump to rise; hold Jump and move into a bank to climb out.",
+            };
+            Sand = new Lesson
+            {
+                Name = "Sand Lessons", Word = "sand", NeedEntry = Plugin.NeedSand, PriceEntry = Plugin.SandPrice,
+                Short = "Swim in sand: hold Jump in quicksand to float up instead of sinking, and climb out of sand pits.",
+                About = "Swimming lessons, but for quicksand. Hold Jump in quicksand to float up instead of sinking and walk out at full speed; hold Jump while moving into the edge of a sand pit to climb out.",
+                Bought = "The crew can swim in sand now. In quicksand, hold Jump to float up; hold Jump and move into the edge to climb out.",
+            };
+            UseLgu = Chainloader.PluginInfos.ContainsKey(LguGuid);
+            foreach (var l in All)
+            {
+                if (UseLgu) continue;
+                l.Item = new UnlockableItem
+                {
+                    unlockableName = l.Name, unlockableType = 1, spawnPrefab = false, prefabObject = null,
+                    IsPlaceable = false, alwaysInStock = true, canBeStored = false, maxNumber = 1,
+                };
+                l.BuyNode1 = Node(l.Word + "BuyNode1", $"You have requested to sign the crew up for {l.Name}.\nTotal cost: [totalCost].\n\nPlease CONFIRM or DENY.\n\n", 35);
+                l.BuyNode2 = Node(l.Word + "BuyNode2", $"The crew has finished {l.Name}! Your new balance is [playerCredits].\n\n{l.Bought}\n\n", 15);
+                l.InfoNode = Node(l.Word + "InfoNode", $"{l.Name.ToUpperInvariant()}\n\n{l.About}\n\nKept until the crew is fired.\n\n", 25);
+                l.FreeNode = Node(l.Word + "FreeNode", $"No need: everyone on this ship already has {l.Name}.\n\n", 25);
+                Unlockables.RegisterUnlockable(l.Item, StoreType.ShipUpgrade, l.BuyNode1, l.BuyNode2, l.InfoNode, l.PriceEntry.Value);
+            }
+            if (UseLgu)
+            {
+                try { LguBridge.Register(); }
+                catch (System.Exception e) { Plugin.Log.LogError("Couldn't add the lessons to Lategame Upgrades: " + e); }
+            }
+            foreach (var l in All)
+            {
+                l.NeedEntry.SettingChanged += (_, __) => { Apply(); SendToAll(); };
+                l.PriceEntry.SettingChanged += (_, __) => { Apply(); SendToAll(); };
+            }
+        }
+
+        static TerminalNode Node(string name, string text, int chars)
+        {
+            var n = ScriptableObject.CreateInstance<TerminalNode>();
+            n.name = name;
+            n.displayText = text;
+            n.clearPreviousText = true;
+            n.maxCharactersToType = chars;
+            return n;
+        }
+
+        /// <summary>Puts the prices and the needed/free state that count (the host's) on the store.</summary>
+        internal static void Apply()
+        {
+            if (UseLgu) { LguBridge.Apply(); return; }
+            foreach (var l in All)
+            {
+                int price = l.Price;
+                if (l.BuyNode1 != null) l.BuyNode1.itemCost = price;
+                if (l.BuyNode2 != null) l.BuyNode2.itemCost = price;
+                var reg = Unlockables.registeredUnlockables.FirstOrDefault(r => r.unlockable == l.Item);
+                if (reg != null) { reg.price = price; reg.disabled = !l.Sold; }
+            }
+        }
+
+        /// <summary>After LethalLib's keywords: an exact terminal word for each lesson ("buy swimming", "buy sand",
+        /// "info swimming"). LethalLib's own word is "swimming-lessons", and the game's parser takes the first word
+        /// sharing three letters, so "swimming" alone would give "switch".</summary>
+        [HarmonyPostfix, HarmonyPatch(typeof(Terminal), "Start")]
+        static void TerminalStart(Terminal __instance)
+        {
+            if (!UseLgu)
+            {
+                var all = __instance.terminalNodes.allKeywords.ToList();
+                var buy = all.FirstOrDefault(k => k.word == "buy");
+                var info = all.FirstOrDefault(k => k.word == "info");
+                foreach (var l in All)
+                {
+                    if (l.BuyNode1 == null || all.Any(k => k.word == l.Word)) continue;
+                    var kw = ScriptableObject.CreateInstance<TerminalKeyword>();
+                    kw.name = l.Word; kw.word = l.Word; kw.isVerb = false; kw.defaultVerb = buy;
+                    all.Add(kw);
+                    if (buy != null) buy.compatibleNouns = buy.compatibleNouns.Append(new CompatibleNoun(kw, l.BuyNode1)).ToArray();
+                    if (info != null) info.compatibleNouns = info.compatibleNouns.Append(new CompatibleNoun(kw, l.InfoNode)).ToArray();
+                }
+                __instance.terminalNodes.allKeywords = all.ToArray();
+            }
+            Apply();
+        }
+
+        /// <summary>When a lesson is free, buying it only says so (nothing is charged).</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(Terminal), "LoadNewNodeIfAffordable")]
+        static bool BlockWhenFree(Terminal __instance, TerminalNode node)
+        {
+            if (node == null || node.shipUnlockableID < 0) return true;
+            foreach (var l in All)
+                if (l.Item != null && node.shipUnlockableID == l.Id && !l.Sold)
+                {
+                    l.FreeNode.displayText = l.NotSoldText;
+                    __instance.LoadNewNode(l.FreeNode);
+                    return false;
+                }
+            return true;
+        }
+
+        // ---------------- the host's settings to every client ----------------
+        [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
+        static void Hook()
+        {
+            heardHost = false; hostControl = null;
+            foreach (var l in All) { l.HostNeed = null; l.HostPrice = null; l.LastOwned = null; }
+            var nm = NetworkManager.Singleton;
+            var msg = nm?.CustomMessagingManager;
+            if (msg == null) return;
+            if (nm.IsServer) msg.RegisterNamedMessageHandler(AskMsg, (client, _) => SendTo(client));
+            else
+            {
+                msg.RegisterNamedMessageHandler(SettingsMsg, (_, reader) =>
+                {
+                    reader.ReadValueSafe(out int control);
+                    hostControl = (Api.Control)control;
+                    foreach (var l in All)
+                    {
+                        reader.ReadValueSafe(out bool need);
+                        reader.ReadValueSafe(out int price);
+                        l.HostNeed = need; l.HostPrice = price;
+                    }
+                    heardHost = true;
+                    Plugin.Log.LogInfo($"Host's settings: controlled by {hostControl}; " + string.Join(", ", All.Select(l => l.Need ? $"{l.Name} ${l.Price}" : $"{l.Name} free")));
+                    Apply();
+                });
+                using (var w = new FastBufferWriter(4, Allocator.Temp))
+                    msg.SendNamedMessage(AskMsg, NetworkManager.ServerClientId, w);
+            }
+            Apply();
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
+        static void Unhook()
+        {
+            var msg = NetworkManager.Singleton?.CustomMessagingManager;
+            if (msg == null) return;
+            msg.UnregisterNamedMessageHandler(AskMsg);
+            msg.UnregisterNamedMessageHandler(SettingsMsg);
+        }
+
+        static void SendTo(ulong client)
+        {
+            var msg = NetworkManager.Singleton?.CustomMessagingManager;
+            if (msg == null || client == NetworkManager.ServerClientId) return;
+            using (var w = new FastBufferWriter(32, Allocator.Temp))
+            {
+                w.WriteValueSafe((int)Api.ControlledBy);
+                foreach (var l in All)
+                {
+                    w.WriteValueSafe(l.NeedEntry.Value);
+                    w.WriteValueSafe(l.PriceEntry.Value);
+                }
+                msg.SendNamedMessage(SettingsMsg, client, w);
+            }
+        }
+
+        static void SendToAll()
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm == null || !nm.IsServer || !nm.IsListening) return;
+            foreach (var c in nm.ConnectedClientsIds) SendTo(c);
+        }
+
+        /// <summary>Called every frame for the local player: the moment a lesson is bought, everyone gets the game's
+        /// tip. The first look at a lobby (a loaded save) only notes the state.</summary>
+        internal static void Watch(PlayerControllerB local)
+        {
+            if (StartOfRound.Instance == null || !HeardHost) return;
+            foreach (var l in All)
+            {
+                bool now = l.Sold && l.Owned;
+                if (l.LastOwned == false && now && HUDManager.Instance != null && Plugin.On)
+                {
+                    HUDManager.Instance.DisplayTip(l.Name, l.Bought);
+                    Plugin.Log.LogInfo($"{l.Name} bought");
+                }
+                l.LastOwned = now;
+            }
+        }
+    }
+}
