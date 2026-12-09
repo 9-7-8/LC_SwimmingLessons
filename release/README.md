@@ -15,10 +15,10 @@ Fell into March's river? Stuck at the bottom of a water ditch on a modded moon, 
 
 Everyone in the lobby needs the mod. The host's prices and lesson settings count for everyone. All settings are in LethalConfig if you have it.
 
-Playing with Company R&D? [Modpack Harmonizer](https://github.com/9-7-8/LC_ModpackHarmonizer) lets you pick who unlocks swimming: these lessons (the default), Company R&D's Float Vest research, or free for everyone.
+Playing with Company R&D? Set a lesson to **CompanyRnD** and your crew researches it at a robot instead of buying it.
 
 ## Settings
-- **NeedSwimmingLessons** (on) / **NeedSandLessons** (on): the lesson has to be bought first. Off: everyone can from the start.
+- **SwimmingLessonsUnlockedBy** / **SandLessonsUnlockedBy** (Store): Store = bought first; Free = everyone can from the start; CompanyRnD = researched with Company R&D (bought in the store if Company R&D isn't installed).
 - **SwimmingLessonsPrice** (150) / **SandLessonsPrice** (100): the prices.
 - **SwimSpeedPercent** (60), **RiseSpeed** (2.5), **SinkSpeed** (0.8), **ClimbOutHeight** (1.6 m).
 
@@ -33,6 +33,9 @@ Tested with automated game runs on March, with and without Lategame Upgrades (se
 | 2026-12-08 | One player, March, rainy, without Lategame Upgrades (store) | All 21 checks pass |
 | 2026-12-08 | With Company R&D and Modpack Harmonizer, each of its three choices | All pass |
 | 2026-12-08 | Two copies over LAN: the second player buys | Both have it; the buyer floats |
+| 2026-12-08 | 0.2.0 with Company R&D, lessons set to CompanyRnD | Locked until researched, then swim and sand work (one run's sand spot never sank; the rerun passed all) |
+| 2026-12-08 | 0.2.0 without Company R&D, set to CompanyRnD | Sold in the store instead, one warning; all 21 checks pass |
+| 2026-12-08 | 0.2.0, two copies over LAN | Both have it; the buyer floats; 0 differences |
 
 </details>
 

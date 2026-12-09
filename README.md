@@ -16,9 +16,9 @@ Everyone in the lobby needs the mod (the store upgrades must match on every comp
 | Section | Setting | Default | What it does |
 |---|---|---|---|
 | General | Enabled | true | Swimming and floating in sand on or off (live) |
-| Lessons | NeedSwimmingLessons | true | Swimming must be bought first. The host's setting counts |
+| Lessons | SwimmingLessonsUnlockedBy | Store | Store: bought first. Free: everyone from the start, not sold. CompanyRnD (0.2.0): a Company R&D research project of its own (`CompanyRnD.Api.AddUnlock("swimminglessons.swim")` by reflection, `IsResearched` decides; not sold); without Company R&D it works as Store, with one log warning. The host's setting counts. 0.1.0's `NeedSwimmingLessons = false` becomes Free (the old line is dropped) |
 | Lessons | SwimmingLessonsPrice | 150 | Its price (0 to 2000). The host's price counts |
-| Lessons | NeedSandLessons | true | Floating up out of quicksand must be bought first. The host's setting counts |
+| Lessons | SandLessonsUnlockedBy | Store | The same for floating up out of quicksand (`swimminglessons.sand`). The host's setting counts |
 | Lessons | SandLessonsPrice | 100 | Its price (0 to 2000). The host's price counts |
 | Swimming | SwimSpeedPercent | 60 | Swimming speed, % of walking speed (31 to 100) (live) |
 | Swimming | RiseSpeed | 2.5 | Metres per second up while holding Jump (live) |
@@ -28,6 +28,8 @@ Everyone in the lobby needs the mod (the store upgrades must match on every comp
 All settings show in [LethalConfig](https://thunderstore.io/c/lethal-company/p/AinaVT/LethalConfig/) if it's installed (soft dependency). Lobbies list the mod through [LobbyCompatibility](https://thunderstore.io/c/lethal-company/p/BMX/LobbyCompatibility/) as needed by everyone, minor versions must match (soft dependency).
 
 ## How it works
+
+The Company R&D choice (her answer to queue question 39, 2026-12-08) lives in this mod: each lesson is its own project, researched with floaty scrap (Company R&D's `floaty` tag, like the Float Vest). The host sends both modes and prices to each joining player (named message, an int per mode since 0.2.0).
 
 Six Harmony patches in all: `PlayerControllerB.Update` (prefix + finalizer), `PlayerControllerB.CheckConditionsForSinkingInQuicksand` (postfix), `Terminal.Start` (postfix), `Terminal.LoadNewNodeIfAffordable` (prefix), `StartOfRound.Start` (postfix) and `StartOfRound.OnDestroy` (prefix).
 
@@ -56,6 +58,9 @@ Six Harmony patches in all: `PlayerControllerB.Update` (prefix + finalizer), `Pl
 **Known limits.** No swimming animation: other players see you standing or falling in the water. Without Lategame Upgrades the lessons are found by name, but saves store upgrades by their place in the game's list, which LethalLib fills in mod load order: adding or removing other mods that add store upgrades can move them (true of every LethalLib upgrade).
 
 ## Testing
+
+0.2.0 (2026-12-08): solo on rainy March with Company R&D 0.7.0 and `--sl-crd` (both lessons on CompanyRnD): locked until researched, research unlocks both, not sold in the store, then every swim and sand check (run 1: 17 of 18, the game's quicksand spot it picked never sank the player, so `sand_float_up` couldn't pass; run 2: 18 of 18). Without Company R&D, `--sl-crd` falls back to the store with one warning: all 21 checks pass. Two copies over LAN: the joiner hears the host's settings, buys, both see it, the joiner floats; 0 differences.
+
 
 A Debug build has a game test (`SelfTest/`, never in a release build: the packager decompiles the DLL and refuses test code). With Modpack Builder's smoke test on March (`--mb-moon=March --swimlessons-test --sl-weather=Rainy`) it finds deep water near the ship and one of the game's own quicksand pits, and holds Jump by code. See [TESTING.md](TESTING.md) for every run.
 

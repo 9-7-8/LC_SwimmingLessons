@@ -23,6 +23,10 @@ Game test: Debug build + Modpack Builder's smoke test (`run.sh <profile> --mb-mo
 | 2026-12-08 | 0.1.0 | 17, + CRD + Harmonizer, Free | All 11 pass |
 | 2026-12-08 | 0.1.0 | 18, + CRD + Harmonizer, default | All 17 pass |
 | 2026-12-08 | 0.1.0 | LAN 1, LGU | All pass: the joiner hears the host's settings, buys in LGU's menu, the host sees it, both get the tip, the joiner floats. 0 differences between host and client |
+| 2026-12-08 | 0.2.0 | CRD 1, Company R&D 0.7.0, no LGU/Harmonizer, `--sl-crd` | 17 of 18: crd_locked_before_research and crd_research_unlocks pass; sand_float_up fails because the game's quicksand it picked (85 m from the ship) never sank the player (0.00) |
+| 2026-12-08 | 0.2.0 | no CRD, `--sl-crd` (falls back to Store) | All 21 pass, one warning |
+| 2026-12-08 | 0.2.0 | CRD 2 (rerun) | All 18 pass |
+| 2026-12-08 | 0.2.0 | LAN 2, Core essentials | All pass; the joiner hears the host's modes; 0 differences, 0 reparent errors |
 
 Every run: 0 "Only the server can reparent" errors; nothing in Blame Finder's reports from Swimming Lessons (only LethalLevelLoader's `globalTimeSpeedMultiplier` line, a vanilla NullReferenceException in `IngamePlayerSettings`, and a Manticoil off the nav mesh).
 Not tested: two people playing; Flooded weather; water inside a facility; modded moons' water and quicksand; Liminal Pools; the plain store route in a LAN run.

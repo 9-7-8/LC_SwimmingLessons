@@ -30,12 +30,13 @@ namespace SwimmingLessonsMod
             if (!Has("--swimlessons-test")) return;
             bool joiner = Has("--mb-lan-join");
             bool free = joiner ? Has("--sl-client-free") : Has("--sl-free");
-            Plugin.NeedSwim.Value = !free;
-            Plugin.NeedSand.Value = !free;
+            var mode = free ? Unlock.Free : Has("--sl-crd") ? Unlock.CompanyRnD : Unlock.Store;
+            Plugin.SwimMode.Value = mode;
+            Plugin.SandMode.Value = mode;
             host.AddComponent<Runner>();
             new HarmonyLib.Harmony(Plugin.Guid + ".test").Patch(HarmonyLib.AccessTools.Method(typeof(StartOfRound), "StartGame"),
                 prefix: new HarmonyLib.HarmonyMethod(typeof(SelfTest), nameof(BeforeStartGame)));
-            Plugin.Log.LogInfo($"SL FACT test = on, role={(joiner ? "joiner" : "host")}, own needs swim={Plugin.NeedSwim.Value} sand={Plugin.NeedSand.Value}, prices {Plugin.SwimPrice.Value}/{Plugin.SandPrice.Value}, Lategame Upgrades={Lessons.UseLgu}");
+            Plugin.Log.LogInfo($"SL FACT test = on, role={(joiner ? "joiner" : "host")}, own modes swim={Plugin.SwimMode.Value} sand={Plugin.SandMode.Value}, prices {Plugin.SwimPrice.Value}/{Plugin.SandPrice.Value}, Lategame Upgrades={Lessons.UseLgu}");
         }
 
         /// <summary>--sl-weather=Flooded (or any weather): the host's moon gets that weather for the landing.</summary>
@@ -138,7 +139,15 @@ namespace SwimmingLessonsMod
                     Fact($"float vest researched (test): {set}");
                     Check(set && Lessons.Swim.CanUse && Lessons.Sand.CanUse, "other_mod_float_vest_unlocks");
                 }
+                else if (Lessons.Swim.Mode == Unlock.CompanyRnD)
+                {
+                    // 5hk: each lesson its own Company R&D project; locked until researched, then usable
+                    Check(!Lessons.Swim.CanUse && !Lessons.Sand.CanUse, "crd_locked_before_research");
+                    bool set = Research(Lessons.Swim.ResearchId) && Research(Lessons.Sand.ResearchId);
+                    Check(set && Lessons.Swim.CanUse && Lessons.Sand.CanUse, "crd_research_unlocks");
+                }
                 else Check(Lessons.Swim.CanUse == !need && Lessons.Sand.CanUse == !need, need ? "both_locked_at_start" : "both_usable_when_not_sold");
+                if (Has("--sl-crd")) Fact($"--sl-crd: Company R&D installed = {Lessons.HasCrd}, modes now {Lessons.Swim.Mode}/{Lessons.Sand.Mode}");
 
                 yield return Water(sor, need);
                 yield return SandTests(need);
@@ -317,19 +326,21 @@ namespace SwimmingLessonsMod
             }
 
             /// <summary>Company R&D's Float Vest marked researched in its save (by reflection; test only).</summary>
-            static bool ResearchFloatVest()
+            static bool ResearchFloatVest() => Research("floatvest");
+
+            static bool Research(string id)
             {
                 try
                 {
                     var store = HarmonyLib.AccessTools.TypeByName("CompanyRnD.Store");
                     var s = HarmonyLib.AccessTools.Field(store, "S").GetValue(null);
                     var gear = (System.Collections.IDictionary)HarmonyLib.AccessTools.Field(s.GetType(), "Gear").GetValue(s);
-                    var prog = gear.Contains("floatvest") ? gear["floatvest"] : Activator.CreateInstance(HarmonyLib.AccessTools.TypeByName("CompanyRnD.GearProgress"), true);
+                    var prog = gear.Contains(id) ? gear[id] : Activator.CreateInstance(HarmonyLib.AccessTools.TypeByName("CompanyRnD.GearProgress"), true);
                     HarmonyLib.AccessTools.Field(prog.GetType(), "Unlocked").SetValue(prog, true);
-                    gear["floatvest"] = prog;
+                    gear[id] = prog;
                     return true;
                 }
-                catch (Exception e) { Plugin.Log.LogWarning("float vest: " + e); return false; }
+                catch (Exception e) { Plugin.Log.LogWarning("research " + id + ": " + e); return false; }
             }
 
             static bool OnTerrain(Vector3 at) =>
@@ -399,7 +410,7 @@ namespace SwimmingLessonsMod
             {
                 yield return new WaitForSecondsRealtime(3f);
                 var l = Lessons.Swim;
-                Fact($"joiner heard host = {Lessons.HeardHost}, need = {l.Need} (own setting {Plugin.NeedSwim.Value}), price = {l.Price} (own {Plugin.SwimPrice.Value})");
+                Fact($"joiner heard host = {Lessons.HeardHost}, need = {l.Need} (own setting {Plugin.SwimMode.Value}), price = {l.Price} (own {Plugin.SwimPrice.Value})");
                 Check(Lessons.HeardHost, "joiner_heard_host_settings");
                 if (Has("--sl-client-free")) Check(l.Need && Lessons.Sand.Need, "host_setting_overrides_joiner");
                 var sor = StartOfRound.Instance;

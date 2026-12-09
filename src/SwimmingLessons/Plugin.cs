@@ -1,3 +1,4 @@
+using System.Linq;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -13,29 +14,48 @@ namespace SwimmingLessonsMod
     [BepInDependency(LethalConfigSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Lessons.LguGuid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(Lessons.CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.swimminglessons", Name = "Swimming Lessons", Version = "0.1.0";
+        public const string Guid = "nine78.swimminglessons", Name = "Swimming Lessons", Version = "0.2.0";
         internal const string Description = "Swim in water and climb out of ditches; float up out of quicksand. Buy Swimming Lessons and Sand Lessons first (or make them free in the settings).";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Enabled, NeedSwim, NeedSand;
+        internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<Unlock> SwimMode, SandMode;
         internal static ConfigEntry<int> SwimPrice, SandPrice, SwimSpeed;
         internal static ConfigEntry<float> RiseSpeed, SinkSpeed, ClimbHeight;
 
         internal static bool On => Enabled == null || Enabled.Value;
+
+        /// <summary>0.1.0's on/off NeedX setting, if the file still has it: off (free) becomes Free, else Store. The old
+        /// line is then dropped from the file.</summary>
+        Unlock Old(string key)
+        {
+            try
+            {
+                var orphans = Traverse.Create(Config).Property("OrphanedEntries").GetValue<System.Collections.Generic.Dictionary<ConfigDefinition, string>>();
+                var d = orphans?.Keys.FirstOrDefault(k => k.Section == "Lessons" && k.Key == key);
+                if (d == null) return Unlock.Store;
+                bool need = !string.Equals(orphans[d]?.Trim(), "false", System.StringComparison.OrdinalIgnoreCase);
+                orphans.Remove(d);
+                Log.LogInfo($"Settings from 0.1.0: {key} = {(need ? "true" : "false")} becomes {(need ? Unlock.Store : Unlock.Free)}.");
+                return need ? Unlock.Store : Unlock.Free;
+            }
+            catch { return Unlock.Store; }
+        }
 
         void Awake()
         {
             Log = Logger;
             Enabled = Config.Bind("General", "Enabled", true,
                 "Swimming in water (hold Jump to rise to the surface and stay there, swim faster than the game's slow wading, hold Jump against a bank to climb out) and in quicksand (hold Jump to float up instead of sinking, and climb out of sand pits).");
-            NeedSwim = Config.Bind("Lessons", "NeedSwimmingLessons", true,
-                "On: nobody can swim in water until the crew buys Swimming Lessons (in the store, or in Lategame Upgrades' menu if it's installed; kept in the save and lost when you're fired, like the other upgrades). Off: everyone can swim from the start, and it isn't sold. The host's setting counts for everyone.");
+            SwimMode = Config.Bind("Lessons", "SwimmingLessonsUnlockedBy", Old("NeedSwimmingLessons"),
+                "How the crew gets Swimming Lessons. Store: nobody can swim in water until the crew buys them (in the store, or in Lategame Upgrades' menu if it's installed; kept in the save and lost when you're fired, like the other upgrades). Free: everyone can swim from the start, and they aren't sold. CompanyRnD: researched with Company R&D, a project of their own (without Company R&D: sold in the store, and the log says so once). The host's setting counts for everyone.");
             SwimPrice = Config.Bind("Lessons", "SwimmingLessonsPrice", 150, new ConfigDescription(
                 "What Swimming Lessons cost. The host's price counts for everyone.",
                 new AcceptableValueRange<int>(0, 2000)));
-            NeedSand = Config.Bind("Lessons", "NeedSandLessons", true,
-                "Sand Lessons: swimming in quicksand. On: nobody can float up out of quicksand until the crew buys Sand Lessons (sold like Swimming Lessons). Off: everyone can from the start, and it isn't sold. The host's setting counts for everyone.");
+            SandMode = Config.Bind("Lessons", "SandLessonsUnlockedBy", Old("NeedSandLessons"),
+                "Sand Lessons: swimming in quicksand. Store: nobody can float up out of quicksand until the crew buys Sand Lessons (sold like Swimming Lessons). Free: everyone can from the start, and they aren't sold. CompanyRnD: researched with Company R&D (without it: sold in the store, and the log says so once). The host's setting counts for everyone.");
             SandPrice = Config.Bind("Lessons", "SandLessonsPrice", 100, new ConfigDescription(
                 "What Sand Lessons cost. The host's price counts for everyone.",
                 new AcceptableValueRange<int>(0, 2000)));
@@ -65,7 +85,7 @@ namespace SwimmingLessonsMod
             DontDestroyOnLoad(go);
             SelfTest.Start(go);
 #endif
-            Log.LogInfo($"{Name} {Version} loaded (Swimming Lessons {(NeedSwim.Value ? "$" + SwimPrice.Value : "free")}, Sand Lessons {(NeedSand.Value ? "$" + SandPrice.Value : "free")}, sold in {(Lessons.UseLgu ? "Lategame Upgrades' menu" : "the store")}){(On ? "" : "; it's turned off in the settings")}");
+            Log.LogInfo($"{Name} {Version} loaded (Swimming Lessons {SwimMode.Value}{(SwimMode.Value == Unlock.Store ? " $" + SwimPrice.Value : "")}, Sand Lessons {SandMode.Value}{(SandMode.Value == Unlock.Store ? " $" + SandPrice.Value : "")}, sold in {(Lessons.UseLgu ? "Lategame Upgrades' menu" : "the store")}){(On ? "" : "; it's turned off in the settings")}");
         }
     }
 }

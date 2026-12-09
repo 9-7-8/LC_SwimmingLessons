@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+- New: research the lessons with Company R&D. `SwimmingLessonsUnlockedBy` and `SandLessonsUnlockedBy` are Store (default, as before), Free, or CompanyRnD: each lesson becomes a Company R&D research project instead of a store item. Without Company R&D, CompanyRnD sells them in the store and says so once in the log.
+- Changed: these replace `NeedSwimmingLessons` / `NeedSandLessons`; a lesson you had made free stays free.
+
 ## 0.1.0
 - First release: swim (hold Jump to rise and float), swim faster than wading, climb out of water onto banks and ledges, no fall damage in deep water.
 - Sand Lessons: hold Jump in quicksand to stop sinking and float back up; climb out of pits.

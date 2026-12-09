@@ -20,16 +20,34 @@ namespace SwimmingLessonsMod
     internal class Lesson
     {
         internal string Name, Word, Short, About, Bought;
-        internal ConfigEntry<bool> NeedEntry;
+        internal ConfigEntry<Unlock> ModeEntry;
+        internal string ResearchId;
         internal ConfigEntry<int> PriceEntry;
         internal UnlockableItem Item;
         internal TerminalNode BuyNode1, BuyNode2, InfoNode, FreeNode;
 
-        internal bool? HostNeed;
+        internal Unlock? HostMode;
         internal int? HostPrice;
         internal bool? LastOwned;
 
-        internal bool Need => Lessons.IsHost ? NeedEntry.Value : HostNeed ?? NeedEntry.Value;
+        /// <summary>The host's way to get it (Q39, 2026-12-08: Store, Free or Company R&amp;D research). CompanyRnD without
+        /// Company R&amp;D works as Store (this mod's default) and says so once in the log.</summary>
+        internal Unlock Mode
+        {
+            get
+            {
+                var m = Lessons.IsHost ? ModeEntry.Value : HostMode ?? ModeEntry.Value;
+                if (m == Unlock.CompanyRnD && !Lessons.HasCrd)
+                {
+                    if (!Lessons.warnedNoCrd) { Lessons.warnedNoCrd = true; Plugin.Log.LogWarning("A lesson is set to CompanyRnD, but Company R&D isn't installed: it's sold in the store instead. Set it to Store or Free if you don't plan to run Company R&D."); }
+                    return Unlock.Store;
+                }
+                return m;
+            }
+        }
+
+        /// <summary>The crew must buy it.</summary>
+        internal bool Need => Mode == Unlock.Store;
         internal int Price => Lessons.IsHost ? PriceEntry.Value : HostPrice ?? PriceEntry.Value;
 
         internal int Id => StartOfRound.Instance == null || Item == null ? -1
@@ -60,7 +78,14 @@ namespace SwimmingLessonsMod
                     case Api.Control.OtherMod:
                         try { return Api.OtherModUnlocks == null || Api.OtherModUnlocks(Name); }
                         catch { return true; }
-                    default: return !Need || Owned;
+                    default:
+                        switch (Mode)
+                        {
+                            case Unlock.Free: return true;
+                            case Unlock.CompanyRnD:
+                                try { return Lessons.Researched(ResearchId); } catch { return false; }
+                            default: return Owned;
+                        }
                 }
             }
         }
@@ -68,12 +93,19 @@ namespace SwimmingLessonsMod
         /// <summary>What buying it says when it isn't sold.</summary>
         internal string NotSoldText => Lessons.Control == Api.Control.OtherMod
             ? $"{Name} aren't sold on this ship: {Api.OtherModName} decides who can use them.\n\n"
+            : Mode == Unlock.CompanyRnD ? $"{Name} aren't sold on this ship: research them with Company R&D.\n\n"
             : $"No need: everyone on this ship already has {Name}.\n\n";
     }
+
+    internal enum Unlock { Store, Free, CompanyRnD }
 
     [HarmonyPatch]
     internal static class Lessons
     {
+        internal const string CrdGuid = "nine78.companyrnd";
+        internal static bool HasCrd => Researched != null;
+        internal static System.Func<string, bool> Researched;
+        internal static bool warnedNoCrd;
         internal const string LguGuid = "com.malco.lethalcompany.moreshipupgrades";
         const string AskMsg = Plugin.Guid + ".ask", SettingsMsg = Plugin.Guid + ".settings";
 
@@ -91,19 +123,32 @@ namespace SwimmingLessonsMod
         {
             Swim = new Lesson
             {
-                Name = "Swimming Lessons", Word = "swimming", NeedEntry = Plugin.NeedSwim, PriceEntry = Plugin.SwimPrice,
+                Name = "Swimming Lessons", Word = "swimming", ModeEntry = Plugin.SwimMode, ResearchId = "swimminglessons.swim", PriceEntry = Plugin.SwimPrice,
                 Short = "Swim: hold Jump in water to rise and float, swim faster, and climb out onto banks.",
                 About = "The whole crew learns to swim. In water, hold Jump to rise to the surface and stay there, swim faster than wading, and hold Jump while moving into a bank or ledge to climb out.",
                 Bought = "The crew can swim now. In water, hold Jump to rise; hold Jump and move into a bank to climb out.",
             };
             Sand = new Lesson
             {
-                Name = "Sand Lessons", Word = "sand", NeedEntry = Plugin.NeedSand, PriceEntry = Plugin.SandPrice,
+                Name = "Sand Lessons", Word = "sand", ModeEntry = Plugin.SandMode, ResearchId = "swimminglessons.sand", PriceEntry = Plugin.SandPrice,
                 Short = "Swim in sand: hold Jump in quicksand to float up instead of sinking, and climb out of sand pits.",
                 About = "Swimming lessons, but for quicksand. Hold Jump in quicksand to float up instead of sinking and walk out at full speed; hold Jump while moving into the edge of a sand pit to climb out.",
                 Bought = "The crew can swim in sand now. In quicksand, hold Jump to float up; hold Jump and move into the edge to climb out.",
             };
             UseLgu = Chainloader.PluginInfos.ContainsKey(LguGuid);
+            if (Chainloader.PluginInfos.ContainsKey(CrdGuid))
+            {
+                // each lesson is a Company R&D project of its own (Q39); Float Vest's tag, things that float
+                try
+                {
+                    var api = AccessTools.TypeByName("CompanyRnD.Api");
+                    var add = AccessTools.Method(api, "AddUnlock");
+                    foreach (var l in All)
+                        add.Invoke(null, new object[] { l.ResearchId, l.Name, l.Short, new[] { "floaty" }, null });
+                    Researched = AccessTools.MethodDelegate<System.Func<string, bool>>(AccessTools.Method(api, "IsResearched"));
+                }
+                catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't add the lessons to Company R&D's research (CompanyRnD works as Store): " + e.Message); Researched = null; }
+            }
             foreach (var l in All)
             {
                 if (UseLgu) continue;
@@ -125,7 +170,7 @@ namespace SwimmingLessonsMod
             }
             foreach (var l in All)
             {
-                l.NeedEntry.SettingChanged += (_, __) => { Apply(); SendToAll(); };
+                l.ModeEntry.SettingChanged += (_, __) => { Apply(); SendToAll(); };
                 l.PriceEntry.SettingChanged += (_, __) => { Apply(); SendToAll(); };
             }
         }
@@ -199,7 +244,7 @@ namespace SwimmingLessonsMod
         static void Hook()
         {
             heardHost = false; hostControl = null;
-            foreach (var l in All) { l.HostNeed = null; l.HostPrice = null; l.LastOwned = null; }
+            foreach (var l in All) { l.HostMode = null; l.HostPrice = null; l.LastOwned = null; }
             var nm = NetworkManager.Singleton;
             var msg = nm?.CustomMessagingManager;
             if (msg == null) return;
@@ -212,12 +257,12 @@ namespace SwimmingLessonsMod
                     hostControl = (Api.Control)control;
                     foreach (var l in All)
                     {
-                        reader.ReadValueSafe(out bool need);
+                        reader.ReadValueSafe(out int mode);
                         reader.ReadValueSafe(out int price);
-                        l.HostNeed = need; l.HostPrice = price;
+                        l.HostMode = (Unlock)mode; l.HostPrice = price;
                     }
                     heardHost = true;
-                    Plugin.Log.LogInfo($"Host's settings: controlled by {hostControl}; " + string.Join(", ", All.Select(l => l.Need ? $"{l.Name} ${l.Price}" : $"{l.Name} free")));
+                    Plugin.Log.LogInfo($"Host's settings: controlled by {hostControl}; " + string.Join(", ", All.Select(l => l.Need ? $"{l.Name} ${l.Price}" : $"{l.Name} {l.Mode}")));
                     Apply();
                 });
                 using (var w = new FastBufferWriter(4, Allocator.Temp))
@@ -244,7 +289,7 @@ namespace SwimmingLessonsMod
                 w.WriteValueSafe((int)Api.ControlledBy);
                 foreach (var l in All)
                 {
-                    w.WriteValueSafe(l.NeedEntry.Value);
+                    w.WriteValueSafe((int)l.ModeEntry.Value);
                     w.WriteValueSafe(l.PriceEntry.Value);
                 }
                 msg.SendNamedMessage(SettingsMsg, client, w);
