@@ -17,7 +17,7 @@ namespace SwimmingLessonsMod
     [BepInDependency(Lessons.CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.swimminglessons", Name = "Swimming Lessons", Version = "0.2.0";
+        public const string Guid = "nine78.swimminglessons", Name = "Swimming Lessons", Version = "0.2.1";
         internal const string Description = "Swim in water and climb out of ditches; float up out of quicksand. Buy Swimming Lessons and Sand Lessons first (or make them free in the settings).";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;

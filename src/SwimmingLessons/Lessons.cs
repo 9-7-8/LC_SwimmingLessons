@@ -141,7 +141,7 @@ namespace SwimmingLessonsMod
                 // each lesson is a Company R&D project of its own (Q39); Float Vest's tag, things that float
                 try
                 {
-                    var api = AccessTools.TypeByName("CompanyRnD.Api");
+                    var api = TypeFinder.Find("CompanyRnD.Api");
                     var add = AccessTools.Method(api, "AddUnlock");
                     foreach (var l in All)
                         add.Invoke(null, new object[] { l.ResearchId, l.Name, l.Short, new[] { "floaty" }, null });

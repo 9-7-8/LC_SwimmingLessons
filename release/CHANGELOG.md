@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1
+- Loads faster in big packs. Looking up other mods' types no longer searches every type of every loaded mod each time.
+
 ## 0.2.0
 - New: research the lessons with Company R&D. `SwimmingLessonsUnlockedBy` and `SandLessonsUnlockedBy` are Store (default, as before), Free, or CompanyRnD: each lesson becomes a Company R&D research project instead of a store item. Without Company R&D, CompanyRnD sells them in the store and says so once in the log.
 - Changed: these replace `NeedSwimmingLessons` / `NeedSandLessons`; a lesson you had made free stays free.

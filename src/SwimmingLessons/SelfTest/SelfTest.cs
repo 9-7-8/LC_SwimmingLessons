@@ -332,10 +332,10 @@ namespace SwimmingLessonsMod
             {
                 try
                 {
-                    var store = HarmonyLib.AccessTools.TypeByName("CompanyRnD.Store");
+                    var store = TypeFinder.Find("CompanyRnD.Store");
                     var s = HarmonyLib.AccessTools.Field(store, "S").GetValue(null);
                     var gear = (System.Collections.IDictionary)HarmonyLib.AccessTools.Field(s.GetType(), "Gear").GetValue(s);
-                    var prog = gear.Contains(id) ? gear[id] : Activator.CreateInstance(HarmonyLib.AccessTools.TypeByName("CompanyRnD.GearProgress"), true);
+                    var prog = gear.Contains(id) ? gear[id] : Activator.CreateInstance(TypeFinder.Find("CompanyRnD.GearProgress"), true);
                     HarmonyLib.AccessTools.Field(prog.GetType(), "Unlocked").SetValue(prog, true);
                     gear[id] = prog;
                     return true;
