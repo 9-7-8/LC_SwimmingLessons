@@ -9,7 +9,7 @@ namespace SwimmingLessonsMod
     {
         public enum Control
         {
-            /// <summary>Swimming Lessons' own rules: bought in the store (or Lategame Upgrades' menu), or free by its settings.</summary>
+            /// <summary>Swimming Lessons' own rules: researched with Company R&amp;D, bought in the store, or free, by its settings.</summary>
             SwimmingLessons = 0,
             /// <summary>Everyone can swim and swim in sand from the start; nothing is sold.</summary>
             Free = 1,

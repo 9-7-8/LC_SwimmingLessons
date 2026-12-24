@@ -1,6 +1,7 @@
 """python -I tools/package_release.py
 Builds the mod in Release, checks the DLL has no test code, then makes the Thunderstore-format package
-release/Swimming_Lessons-<version>.zip. It never posts anything. With --check it stops after the build and the test-code check."""
+release/Swimming_Lessons-<version>.zip. It never posts anything. With --check it stops after the build and the test-code check.
+Any -p:Name=Value arguments are passed to dotnet build (another PC's GameManaged, Pack and PathMap)."""
 import glob, json, os, re, struct, subprocess, sys, zipfile
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +17,7 @@ manifest = {
     "name": "Swimming_Lessons",
     "version_number": version,
     "website_url": "https://github.com/9-7-8/LC_SwimmingLessons",
-    "description": "Swim in water and climb out of ditches: hold Jump to rise and float, swim faster than wading, climb out onto banks. Buy Swimming Lessons in the store first, or make it free in the settings.",
+    "description": "Swim in water and climb out of ditches: hold Jump to rise and float, swim faster than wading, climb out onto banks. Research Swimming Lessons with Company R&D, or buy them in the store without it.",
     "dependencies": ["BepInEx-BepInExPack-5.4.2305", "Evaisa-LethalLib-1.2.0"],
 }
 assert len(manifest["description"]) <= 250, len(manifest["description"])
@@ -25,7 +26,7 @@ with open(at("release", "icon.png"), "rb") as f:
     assert struct.unpack(">II", f.read(24)[16:24]) == (256, 256), "the icon must be 256x256"
 
 dll = os.path.join(src, "bin", "Release", "netstandard2.1", "SwimmingLessons.dll")
-subprocess.run(["dotnet", "build", "-c", "Release", src, "-v", "q", "-nologo"], check=True)
+subprocess.run(["dotnet", "build", "-c", "Release", src, "-v", "q", "-nologo"] + [a for a in sys.argv[1:] if a.startswith("-p:")], check=True)
 for s in glob.glob(os.path.join(src, "*.cs")) + [os.path.join(src, "SwimmingLessons.csproj")]:
     assert os.path.getmtime(dll) >= os.path.getmtime(s), "build again: " + os.path.basename(s) + " is newer than the DLL"
 

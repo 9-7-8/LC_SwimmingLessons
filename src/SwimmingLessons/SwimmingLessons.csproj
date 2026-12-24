@@ -5,13 +5,13 @@
     <RootNamespace>SwimmingLessonsMod</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.2.1</Version>
+    <Version>0.3.0</Version>
     <!-- no debug file: it would put this PC's folder path inside the DLL -->
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GameManaged>C:\Program Files (x86)\Steam\steamapps\common\Lethal Company\Lethal Company_Data\Managed</GameManaged>
-    <!-- LethalLib and the soft dependencies, only read from (never written to) the Extermination Company Modpack profile (was Friends Pack); not shipped -->
+    <!-- LethalLib and the soft dependencies (overridable with -p:Pack=...), only read from (never written to) the Extermination Company Modpack profile (was Friends Pack); not shipped -->
     <Pack>$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\Extermination Company Modpack</Pack>
   </PropertyGroup>
   <!-- the game test (SelfTest/) is Debug only: a Release build never contains it -->
@@ -23,9 +23,6 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="LethalLib"><HintPath>$(Pack)\BepInEx\plugins\Evaisa-LethalLib\LethalLib\LethalLib.dll</HintPath><Private>false</Private></Reference>
-    <!-- Lategame Upgrades (soft dependency): publicized for its UpgradeBus list of upgrade types; CSync only to compile against it -->
-    <Reference Include="MoreShipUpgrades" Publicize="true"><HintPath>$(Pack)\BepInEx\plugins\malco-Lategame_Upgrades\MoreShipUpgrades\MoreShipUpgrades.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="com.sigurd.csync"><HintPath>$(Pack)\BepInEx\plugins\Sigurd-CSync\CSync\com.sigurd.csync.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="LethalConfig"><HintPath>$(Pack)\BepInEx\plugins\AinaVT-LethalConfig\LethalConfig\LethalConfig.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="LobbyCompatibility"><HintPath>$(Pack)\BepInEx\plugins\BMX-LobbyCompatibility\LobbyCompatibility\BMX.LobbyCompatibility.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BepInEx"><HintPath>$(Pack)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>

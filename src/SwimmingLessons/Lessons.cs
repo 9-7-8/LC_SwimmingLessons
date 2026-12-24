@@ -11,12 +11,12 @@ using UnityEngine;
 
 namespace SwimmingLessonsMod
 {
-    /// <summary>One lesson the crew can buy: Swimming Lessons (water) or Sand Lessons (quicksand).
-    /// Sold one of two ways, chosen when the game starts:
-    /// - Lategame Upgrades installed: as one of its shared one-time upgrades, in its own menu (<see cref="LguBridge"/>).
-    /// - otherwise: as a game store upgrade (LethalLib, a ship upgrade that spawns nothing: unlockableType 1, spawnPrefab
-    ///   off, no prefab), so the game's own code buys it, tells every player, saves it and clears it when the crew is fired.
-    /// The host's NeedX and Price settings are sent to every client.</summary>
+    /// <summary>One lesson: Swimming Lessons (water) or Sand Lessons (quicksand). With Company R&amp;D it's a research project
+    /// of its own (the default since 0.3.0, the owner's pack rule "money buys gear, scrap buys progression"). Otherwise it's
+    /// bought: a game ship upgrade underneath (LethalLib, spawns nothing: unlockableType 1, spawnPrefab off, no prefab), so the
+    /// game's own code buys it, tells every player, saves it and clears it when the crew is fired; but it's listed as a line of
+    /// its own in the store's item list (in a SWIMMING LESSONS section with Store Sections), never in SHIP UPGRADES.
+    /// The host's mode and price settings are sent to every client.</summary>
     internal class Lesson
     {
         internal string Name, Word, Short, About, Bought;
@@ -30,8 +30,8 @@ namespace SwimmingLessonsMod
         internal int? HostPrice;
         internal bool? LastOwned;
 
-        /// <summary>The host's way to get it (Q39, 2026-12-08: Store, Free or Company R&amp;D research). CompanyRnD without
-        /// Company R&amp;D works as Store (this mod's default) and says so once in the log.</summary>
+        /// <summary>The host's way to get it (Store, Free or Company R&amp;D research; CompanyRnD by default since 0.3.0).
+        /// CompanyRnD without Company R&amp;D works as Store and says so once in the log.</summary>
         internal Unlock Mode
         {
             get
@@ -39,7 +39,7 @@ namespace SwimmingLessonsMod
                 var m = Lessons.IsHost ? ModeEntry.Value : HostMode ?? ModeEntry.Value;
                 if (m == Unlock.CompanyRnD && !Lessons.HasCrd)
                 {
-                    if (!Lessons.warnedNoCrd) { Lessons.warnedNoCrd = true; Plugin.Log.LogWarning("A lesson is set to CompanyRnD, but Company R&D isn't installed: it's sold in the store instead. Set it to Store or Free if you don't plan to run Company R&D."); }
+                    if (!Lessons.warnedNoCrd) { Lessons.warnedNoCrd = true; Plugin.Log.LogWarning("Company R&D isn't installed: the lessons set to CompanyRnD (the default) are sold in the store instead, as their own lines (the SWIMMING LESSONS section with Store Sections). Set them to Store or Free to stop this warning."); }
                     return Unlock.Store;
                 }
                 return m;
@@ -53,18 +53,20 @@ namespace SwimmingLessonsMod
         internal int Id => StartOfRound.Instance == null || Item == null ? -1
             : StartOfRound.Instance.unlockablesList.unlockables.FindIndex(u => u != null && u.unlockableName == Name);
 
-        /// <summary>Bought: in Lategame Upgrades' list of active upgrades, or the game's upgrade is unlocked.</summary>
+        /// <summary>Bought: the game's (hidden) ship upgrade is unlocked.</summary>
         internal bool Owned
         {
             get
             {
-                if (Lessons.UseLgu) return LguBridge.Active(Name);
                 int id = Id;
                 return id >= 0 && StartOfRound.Instance.unlockablesList.unlockables[id].hasBeenUnlockedByPlayer;
             }
         }
 
-        /// <summary>Sold in the store (or Lategame Upgrades' menu): Swimming Lessons controls swimming and this lesson isn't free.</summary>
+        /// <summary>The store's line for it, as Store Sections finds it ("* name  //  Price: $n").</summary>
+        internal string StoreLine => $"\n* {Name}  //  Price: ${Price}";
+
+        /// <summary>Sold in the store: Swimming Lessons controls swimming and this lesson is bought (not free, not researched).</summary>
         internal bool Sold => Lessons.Control == Api.Control.SwimmingLessons && Need;
 
         internal bool CanUse
@@ -106,12 +108,10 @@ namespace SwimmingLessonsMod
         internal static bool HasCrd => Researched != null;
         internal static System.Func<string, bool> Researched;
         internal static bool warnedNoCrd;
-        internal const string LguGuid = "com.malco.lethalcompany.moreshipupgrades";
         const string AskMsg = Plugin.Guid + ".ask", SettingsMsg = Plugin.Guid + ".settings";
 
         internal static Lesson Swim, Sand;
         internal static IEnumerable<Lesson> All => new[] { Swim, Sand };
-        internal static bool UseLgu;
         internal static bool IsHost => NetworkManager.Singleton == null || NetworkManager.Singleton.IsServer;
         static bool heardHost;
         internal static bool HeardHost => IsHost || heardHost;
@@ -135,7 +135,6 @@ namespace SwimmingLessonsMod
                 About = "Swimming lessons, but for quicksand. Hold Jump in quicksand to float up instead of sinking and walk out at full speed; hold Jump while moving into the edge of a sand pit to climb out.",
                 Bought = "The crew can swim in sand now. In quicksand, hold Jump to float up; hold Jump and move into the edge to climb out.",
             };
-            UseLgu = Chainloader.PluginInfos.ContainsKey(LguGuid);
             if (Chainloader.PluginInfos.ContainsKey(CrdGuid))
             {
                 // each lesson is a Company R&D project of its own (Q39); Float Vest's tag, things that float
@@ -147,11 +146,10 @@ namespace SwimmingLessonsMod
                         add.Invoke(null, new object[] { l.ResearchId, l.Name, l.Short, new[] { "floaty" }, null });
                     Researched = AccessTools.MethodDelegate<System.Func<string, bool>>(AccessTools.Method(api, "IsResearched"));
                 }
-                catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't add the lessons to Company R&D's research (CompanyRnD works as Store): " + e.Message); Researched = null; }
+                catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't add the lessons to Company R&D's research (CompanyRnD works as Store): " + e.Message); Researched = null; warnedNoCrd = true; }
             }
             foreach (var l in All)
             {
-                if (UseLgu) continue;
                 l.Item = new UnlockableItem
                 {
                     unlockableName = l.Name, unlockableType = 1, spawnPrefab = false, prefabObject = null,
@@ -163,11 +161,8 @@ namespace SwimmingLessonsMod
                 l.FreeNode = Node(l.Word + "FreeNode", $"No need: everyone on this ship already has {l.Name}.\n\n", 25);
                 Unlockables.RegisterUnlockable(l.Item, StoreType.ShipUpgrade, l.BuyNode1, l.BuyNode2, l.InfoNode, l.PriceEntry.Value);
             }
-            if (UseLgu)
-            {
-                try { LguBridge.Register(); }
-                catch (System.Exception e) { Plugin.Log.LogError("Couldn't add the lessons to Lategame Upgrades: " + e); }
-            }
+            StoreSectionsSupport.Register();
+            foreach (var l in All) { var _ = l.Mode; }   // the one warning, at load, when Company R&D is missing
             foreach (var l in All)
             {
                 l.ModeEntry.SettingChanged += (_, __) => { Apply(); SendToAll(); };
@@ -185,17 +180,17 @@ namespace SwimmingLessonsMod
             return n;
         }
 
-        /// <summary>Puts the prices and the needed/free state that count (the host's) on the store.</summary>
+        /// <summary>Puts the prices that count (the host's) on the buy pages. LethalLib's SHIP UPGRADES line stays off
+        /// (disabled only hides that line; the buy words stay): the lesson's own line is written by <see cref="StoreList"/>.</summary>
         internal static void Apply()
         {
-            if (UseLgu) { LguBridge.Apply(); return; }
             foreach (var l in All)
             {
                 int price = l.Price;
                 if (l.BuyNode1 != null) l.BuyNode1.itemCost = price;
                 if (l.BuyNode2 != null) l.BuyNode2.itemCost = price;
                 var reg = Unlockables.registeredUnlockables.FirstOrDefault(r => r.unlockable == l.Item);
-                if (reg != null) { reg.price = price; reg.disabled = !l.Sold; }
+                if (reg != null) { reg.price = price; reg.disabled = true; }
             }
         }
 
@@ -205,23 +200,33 @@ namespace SwimmingLessonsMod
         [HarmonyPostfix, HarmonyPatch(typeof(Terminal), "Start")]
         static void TerminalStart(Terminal __instance)
         {
-            if (!UseLgu)
+            var all = __instance.terminalNodes.allKeywords.ToList();
+            var buy = all.FirstOrDefault(k => k.word == "buy");
+            var info = all.FirstOrDefault(k => k.word == "info");
+            foreach (var l in All)
             {
-                var all = __instance.terminalNodes.allKeywords.ToList();
-                var buy = all.FirstOrDefault(k => k.word == "buy");
-                var info = all.FirstOrDefault(k => k.word == "info");
-                foreach (var l in All)
-                {
-                    if (l.BuyNode1 == null || all.Any(k => k.word == l.Word)) continue;
-                    var kw = ScriptableObject.CreateInstance<TerminalKeyword>();
-                    kw.name = l.Word; kw.word = l.Word; kw.isVerb = false; kw.defaultVerb = buy;
-                    all.Add(kw);
-                    if (buy != null) buy.compatibleNouns = buy.compatibleNouns.Append(new CompatibleNoun(kw, l.BuyNode1)).ToArray();
-                    if (info != null) info.compatibleNouns = info.compatibleNouns.Append(new CompatibleNoun(kw, l.InfoNode)).ToArray();
-                }
-                __instance.terminalNodes.allKeywords = all.ToArray();
+                if (l.BuyNode1 == null || all.Any(k => k.word == l.Word)) continue;
+                var kw = ScriptableObject.CreateInstance<TerminalKeyword>();
+                kw.name = l.Word; kw.word = l.Word; kw.isVerb = false; kw.defaultVerb = buy;
+                all.Add(kw);
+                if (buy != null) buy.compatibleNouns = buy.compatibleNouns.Append(new CompatibleNoun(kw, l.BuyNode1)).ToArray();
+                if (info != null) info.compatibleNouns = info.compatibleNouns.Append(new CompatibleNoun(kw, l.InfoNode)).ToArray();
             }
+            __instance.terminalNodes.allKeywords = all.ToArray();
             Apply();
+        }
+
+        /// <summary>The lessons for sale (not yet bought) as lines of their own straight after the store's item list, where
+        /// Store Sections puts them in the SWIMMING LESSONS section (without it they end the item list).</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(Terminal), "TextPostProcess")]
+        static void StoreList(ref string modifiedDisplayText)
+        {
+            const string items = "[buyableItemsList]";
+            if (modifiedDisplayText == null || !modifiedDisplayText.Contains(items)) return;
+            string add = "";
+            try { foreach (var l in All) if (l.Item != null && l.Sold && !l.Owned) add += l.StoreLine; }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't list the lessons in the store: " + e.Message); return; }
+            if (add.Length > 0) modifiedDisplayText = modifiedDisplayText.Replace(items, items + add);
         }
 
         /// <summary>When a lesson is free, buying it only says so (nothing is charged).</summary>

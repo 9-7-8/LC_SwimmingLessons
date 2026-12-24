@@ -11,15 +11,13 @@ Fell into March's river? Stuck at the bottom of a water ditch on a modded moon, 
 - **Climb out of ditches.** Hold Jump and move into a bank or ledge to pull yourself out, even in shallow water where the game won't let you jump.
 - **Water breaks your fall.** Drop into deep water and you won't take fall damage.
 - **Sand Lessons.** Hold Jump in quicksand and you float back up instead of sinking to your death.
-- **Buy the lessons** at the terminal (`buy swimming`, $150, and `buy sand`, $100) and the whole crew learns. They're ship upgrades like the others: kept in your save, lost when you get fired. **Got Lategame Upgrades?** Then the lessons are in its upgrade menu instead. Don't want to pay? One setting per lesson makes it free from the start.
+- **Earn the lessons** and the whole crew learns. **With Company R&D** each lesson is a research project of its own, paid in scrap (things that float). **Without it**, buy them at the terminal (`buy swimming`, $150, and `buy sand`, $100); they're in their own SWIMMING LESSONS section if you have Store Sections. Kept in your save, lost when you get fired. Don't want either? One setting per lesson makes it free from the start.
 
 Everyone in the lobby needs the mod. The host's prices and lesson settings count for everyone. All settings are in LethalConfig if you have it.
 
-Playing with Company R&D? Set a lesson to **CompanyRnD** and your crew researches it at a robot instead of buying it.
-
 ## Settings
-- **SwimmingLessonsUnlockedBy** / **SandLessonsUnlockedBy** (Store): Store = bought first; Free = everyone can from the start; CompanyRnD = researched with Company R&D (bought in the store if Company R&D isn't installed).
-- **SwimmingLessonsPrice** (150) / **SandLessonsPrice** (100): the prices.
+- **SwimmingLessonsUnlockedBy** / **SandLessonsUnlockedBy** (CompanyRnD): CompanyRnD = researched with Company R&D (bought in the store if Company R&D isn't installed); Store = bought first; Free = everyone can from the start.
+- **SwimmingLessonsPrice** (150) / **SandLessonsPrice** (100): the store prices.
 - **SwimSpeedPercent** (60), **RiseSpeed** (2.5), **SinkSpeed** (0.8), **ClimbOutHeight** (1.6 m).
 
 ## Testing

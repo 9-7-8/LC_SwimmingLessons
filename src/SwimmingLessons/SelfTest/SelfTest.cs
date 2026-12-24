@@ -36,7 +36,7 @@ namespace SwimmingLessonsMod
             host.AddComponent<Runner>();
             new HarmonyLib.Harmony(Plugin.Guid + ".test").Patch(HarmonyLib.AccessTools.Method(typeof(StartOfRound), "StartGame"),
                 prefix: new HarmonyLib.HarmonyMethod(typeof(SelfTest), nameof(BeforeStartGame)));
-            Plugin.Log.LogInfo($"SL FACT test = on, role={(joiner ? "joiner" : "host")}, own modes swim={Plugin.SwimMode.Value} sand={Plugin.SandMode.Value}, prices {Plugin.SwimPrice.Value}/{Plugin.SandPrice.Value}, Lategame Upgrades={Lessons.UseLgu}");
+            Plugin.Log.LogInfo($"SL FACT test = on, role={(joiner ? "joiner" : "host")}, own modes swim={Plugin.SwimMode.Value} sand={Plugin.SandMode.Value}, prices {Plugin.SwimPrice.Value}/{Plugin.SandPrice.Value}, Company R&D={Lessons.HasCrd}");
         }
 
         /// <summary>--sl-weather=Flooded (or any weather): the host's moon gets that weather for the landing.</summary>
@@ -74,11 +74,9 @@ namespace SwimmingLessonsMod
             static float Eyes => Me.gameplayCamera.transform.position.y;
             static bool Alive => !Me.isPlayerDead;
 
-            /// <summary>Buys a lesson the way the crew would: the game's upgrade RPC with the new credit total, or Lategame
-            /// Upgrades' own purchase.</summary>
+            /// <summary>Buys a lesson the way the crew would: the game's upgrade RPC with the new credit total.</summary>
             static void Buy(Lesson l)
             {
-                if (Lessons.UseLgu) { TestLgu.Buy(l.Name); return; }
                 var term = FindObjectOfType<Terminal>();
                 if (term.groupCredits < l.Price) term.groupCredits = l.Price + 100;   // test only
                 StartOfRound.Instance.BuyShipUnlockableServerRpc(l.Id, term.groupCredits - l.Price);
@@ -92,28 +90,23 @@ namespace SwimmingLessonsMod
                 dry = Me.transform.position;
                 bool need = Lessons.Swim.Sold;
                 Fact($"controlled by {Lessons.Control} (other mod: {Api.OtherModName})");
-                Fact($"moon = {sor.currentLevel?.PlanetName}, Lategame Upgrades = {Lessons.UseLgu}, ids {Lessons.Swim.Id}/{Lessons.Sand.Id}, need = {need}, prices {Lessons.Swim.Price}/{Lessons.Sand.Price}, credits = {term?.groupCredits}");
+                Fact($"moon = {sor.currentLevel?.PlanetName}, Company R&D = {Lessons.HasCrd}, ids {Lessons.Swim.Id}/{Lessons.Sand.Id}, need = {need}, prices {Lessons.Swim.Price}/{Lessons.Sand.Price}, credits = {term?.groupCredits}");
 
                 foreach (var q in FindObjectsOfType<QuicksandTrigger>().GroupBy(q => (q.isWater, q.isInsideWater, Root(q.transform))))
                     Fact($"triggers: {q.Count()} x {(q.Key.isWater ? "water" : "quicksand")}{(q.Key.isInsideWater ? " (inside)" : "")} under {q.Key.Item3}, e.g. {q.First().name} bounds {q.First().GetComponent<Collider>()?.bounds.size} top {q.First().GetComponent<Collider>()?.bounds.max.y:0.0}");
                 var flood = FindObjectOfType<FloodWeather>();
                 if (flood != null) Fact($"flood: {flood.name} active={flood.isActiveAndEnabled} y={flood.transform.position.y:0.0}, water triggers under it: {flood.GetComponentsInChildren<QuicksandTrigger>(true).Count(t => t.isWater)}");
 
-                if (Lessons.UseLgu)
-                {
-                    Fact("lgu nodes: " + TestLgu.Describe());
-                    Check(TestLgu.Listed(Lessons.Swim.Name, Lessons.Swim.Price) == need && TestLgu.Listed(Lessons.Sand.Name, Lessons.Sand.Price) == need,
-                        need ? "lgu_menu_lists_both_lessons" : "lgu_menu_hides_free_lessons");
-                    Check(Lessons.Swim.Id < 0 && Lessons.Sand.Id < 0, "not_in_game_store_with_lgu");
-                }
-                else
                 {
                     Check(Lessons.Swim.Id >= 0 && Lessons.Sand.Id >= 0, "unlockables_registered", $"ids {Lessons.Swim.Id}, {Lessons.Sand.Id} of {sor.unlockablesList.unlockables.Count}");
                     string store = StoreText(term);
                     Fact("store_lines = " + string.Join(" | ", (store ?? "").Split('\n').Where(x => x.Contains("Lessons")).Select(x => x.Trim())));
-                    bool both = store != null && store.Contains($"Swimming Lessons    //    Price: ${Lessons.Swim.Price}") && store.Contains($"Sand Lessons    //    Price: ${Lessons.Sand.Price}");
-                    bool none = store != null && !store.Contains("Lessons");
+                    bool both = store != null && store.Contains($"* Swimming Lessons  //  Price: ${Lessons.Swim.Price}") && store.Contains($"* Sand Lessons  //  Price: ${Lessons.Sand.Price}");
+                    bool none = store != null && !store.Contains("Lessons  //");
                     Check(need ? both : none, need ? "store_lists_both_lessons" : "store_hides_free_lessons");
+                    // 0.3.0: never in the game's SHIP UPGRADES list (LethalLib's line has four spaces round the slashes)
+                    Check(store != null && !store.Contains("Lessons    //"), "not_in_ship_upgrades_list");
+                    Fact("store_sections_heading = " + (store != null && store.Contains(StoreSectionsSupport.Section + ":")));
                     foreach (var (sentence, l) in new[] { ("buy swimming", Lessons.Swim), ("buy sand", Lessons.Sand), ("buy swimming lessons", Lessons.Swim) })
                     {
                         var typed = Typed(term, sentence);
@@ -418,8 +411,7 @@ namespace SwimmingLessonsMod
                 if (l.Need && !l.Owned)
                 {
                     int before = term.groupCredits;
-                    if (Lessons.UseLgu) { TestLgu.Buy(l.Name); Fact("joiner bought in Lategame Upgrades"); }
-                    else if (before >= l.Price) { sor.BuyShipUnlockableServerRpc(l.Id, before - l.Price); Fact($"joiner bought, credits {before}"); }
+                    if (before >= l.Price) { sor.BuyShipUnlockableServerRpc(l.Id, before - l.Price); Fact($"joiner bought, credits {before}"); }
                     else Fact($"joiner can't afford ({before})");
                 }
                 float t0 = Time.realtimeSinceStartup;
@@ -507,22 +499,5 @@ namespace SwimmingLessonsMod
                 return best;
             }
         }
-    }
-
-    /// <summary>The test's Lategame Upgrades calls, kept apart so nothing loads its types without it.</summary>
-    internal static class TestLgu
-    {
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void Buy(string name) => MoreShipUpgrades.API.UpgradeApi.TriggerUpgradeRankup(name);
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool Listed(string name, int price) =>
-            MoreShipUpgrades.Managers.UpgradeBus.GetUpgradeNodes().Any(n => n.OriginalName == name && n.Visible && n.UnlockPrice == price);
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static string Describe() =>
-            string.Join(", ", MoreShipUpgrades.Managers.UpgradeBus.GetUpgradeNodes().Where(n => n.OriginalName.Contains("Lessons"))
-                .Select(n => $"{n.Name} ${n.UnlockPrice} visible={n.Visible} unlocked={n.Unlocked} shared={n.SharedUpgrade}"))
-            + $" (of {MoreShipUpgrades.Managers.UpgradeBus.GetUpgradeNodes().Count})";
     }
 }

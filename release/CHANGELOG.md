@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+- Changed: with Company R&D installed the lessons are Company R&D research by default (each its own project, paid in floaty scrap): `SwimmingLessonsUnlockedBy` and `SandLessonsUnlockedBy` now default to CompanyRnD. A settings file still on the old default (Store) moves to CompanyRnD once; set Store again to buy them with Company R&D installed.
+- Changed: when they're bought (no Company R&D, or set to Store) they're lines of their own in the store's item list, `* Swimming Lessons  //  Price: $150` and `* Sand Lessons  //  Price: $100`, in a SWIMMING LESSONS section with Store Sections, and no longer in the SHIP UPGRADES list. `buy swimming` and `buy sand` work as before; a purchase is still saved with the ship, shared with everyone and lost when the crew is fired.
+- Without Company R&D the log warns once that the lessons are sold in the store instead.
+- Removed: the lessons are no longer sold in Lategame Upgrades' menu (lessons bought there in an old save have to be bought again).
+
 ## 0.2.1
 - Loads faster in big packs. Looking up other mods' types no longer searches every type of every loaded mod each time.
 
