@@ -58,6 +58,8 @@ Seven Harmony patches in all: `PlayerControllerB.Update` (prefix + finalizer), `
 
 ## Testing
 
+0.3.1 (2026-12-24): built and checked in code only; **not run in the game**. No change in behaviour: `Lesson.Id` remembers the upgrade's place in `unlockablesList.unlockables` and checks that entry's name before trusting it (it searched the whole list with `FindIndex` and a new delegate up to five times a frame for a lesson sold in the store), `Lessons.All` is one array made in `Register` (it was a new array on every read, once a frame from `Watch`), and the nine settings are bound with `SaveOnConfigSet` off and saved once. To check: one `--swimlessons-test` run without Company R&D (the Store path: `unlockables_registered`, the terminal checks, buying, and the bought tip all go through `Id`).
+
 0.2.0 (2026-12-08): solo on rainy March with Company R&D 0.7.0 and `--sl-crd` (both lessons on CompanyRnD): locked until researched, research unlocks both, not sold in the store, then every swim and sand check (run 1: 17 of 18, the game's quicksand spot it picked never sank the player, so `sand_float_up` couldn't pass; run 2: 18 of 18). Without Company R&D, `--sl-crd` falls back to the store with one warning: all 21 checks pass. Two copies over LAN: the joiner hears the host's settings, buys, both see it, the joiner floats; 0 differences.
 
 

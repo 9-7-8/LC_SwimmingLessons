@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
@@ -50,8 +49,26 @@ namespace SwimmingLessonsMod
         internal bool Need => Mode == Unlock.Store;
         internal int Price => Lessons.IsHost ? PriceEntry.Value : HostPrice ?? PriceEntry.Value;
 
-        internal int Id => StartOfRound.Instance == null || Item == null ? -1
-            : StartOfRound.Instance.unlockablesList.unlockables.FindIndex(u => u != null && u.unlockableName == Name);
+        int id = -1;
+
+        /// <summary>Where the hidden ship upgrade sits in the game's unlockables list (the first entry with its name), or -1.
+        /// Asked several times a frame (Watch, CanUse), so the place found last time is checked first and the list is only
+        /// searched when that entry is no longer it.</summary>
+        internal int Id
+        {
+            get
+            {
+                if (StartOfRound.Instance == null || Item == null) return -1;
+                var list = StartOfRound.Instance.unlockablesList.unlockables;
+                if (id < 0 || id >= list.Count || list[id] == null || list[id].unlockableName != Name)
+                {
+                    id = -1;
+                    for (int i = 0; i < list.Count; i++)
+                        if (list[i] != null && list[i].unlockableName == Name) { id = i; break; }
+                }
+                return id;
+            }
+        }
 
         /// <summary>Bought: the game's (hidden) ship upgrade is unlocked.</summary>
         internal bool Owned
@@ -111,7 +128,8 @@ namespace SwimmingLessonsMod
         const string AskMsg = Plugin.Guid + ".ask", SettingsMsg = Plugin.Guid + ".settings";
 
         internal static Lesson Swim, Sand;
-        internal static IEnumerable<Lesson> All => new[] { Swim, Sand };
+        /// <summary>Both lessons, filled by Register. One array for good: Watch walks it every frame.</summary>
+        internal static Lesson[] All = new Lesson[0];
         internal static bool IsHost => NetworkManager.Singleton == null || NetworkManager.Singleton.IsServer;
         static bool heardHost;
         internal static bool HeardHost => IsHost || heardHost;
@@ -135,6 +153,7 @@ namespace SwimmingLessonsMod
                 About = "Swimming lessons, but for quicksand. Hold Jump in quicksand to float up instead of sinking and walk out at full speed; hold Jump while moving into the edge of a sand pit to climb out.",
                 Bought = "The crew can swim in sand now. In quicksand, hold Jump to float up; hold Jump and move into the edge to climb out.",
             };
+            All = new[] { Swim, Sand };
             if (Chainloader.PluginInfos.ContainsKey(CrdGuid))
             {
                 // each lesson is a Company R&D project of its own (Q39); Float Vest's tag, things that float

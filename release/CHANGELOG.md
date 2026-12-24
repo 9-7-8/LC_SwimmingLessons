@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+- Lighter on the game, nothing changes in play. The check for whether the crew has bought a lesson ran several times a frame and searched the game's whole list of ship upgrades each time (well over 100 entries in a big pack); it now remembers where each lesson is in that list. The two lessons are also no longer put in a new list every frame.
+- The settings file is written once at start-up instead of once per setting.
+
 ## 0.3.0
 - Changed: with Company R&D installed the lessons are Company R&D research by default (each its own project, paid in floaty scrap): `SwimmingLessonsUnlockedBy` and `SandLessonsUnlockedBy` now default to CompanyRnD. A settings file still on the old default (Store) moves to CompanyRnD once; set Store again to buy them with Company R&D installed.
 - Changed: when they're bought (no Company R&D, or set to Store) they're lines of their own in the store's item list, `* Swimming Lessons  //  Price: $150` and `* Sand Lessons  //  Price: $100`, in a SWIMMING LESSONS section with Store Sections, and no longer in the SHIP UPGRADES list. `buy swimming` and `buy sand` work as before; a purchase is still saved with the ship, shared with everyone and lost when the crew is fired.

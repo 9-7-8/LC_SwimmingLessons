@@ -18,7 +18,7 @@ namespace SwimmingLessonsMod
     [BepInDependency(Lessons.CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.swimminglessons", Name = "Swimming Lessons", Version = "0.3.0";
+        public const string Guid = "nine78.swimminglessons", Name = "Swimming Lessons", Version = "0.3.1";
         internal const string Description = "Swim in water and climb out of ditches; float up out of quicksand. Research Swimming Lessons and Sand Lessons with Company R&D, or buy them in the store without it (or make them free in the settings).";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -76,6 +76,7 @@ namespace SwimmingLessonsMod
             string[] file = null;
             try { if (System.IO.File.Exists(Config.ConfigFilePath)) file = System.IO.File.ReadAllLines(Config.ConfigFilePath); } catch { }
             bool oldSwim = OldDefault(file, "SwimmingLessonsUnlockedBy"), oldSand = OldDefault(file, "SandLessonsUnlockedBy");
+            Config.SaveOnConfigSet = false;   // the settings file is written once below, not once per Bind
             Enabled = Config.Bind("General", "Enabled", true,
                 "Swimming in water (hold Jump to rise to the surface and stay there, swim faster than the game's slow wading, hold Jump against a bank to climb out) and in quicksand (hold Jump to float up instead of sinking, and climb out of sand pits).");
             SwimMode = Config.Bind("Lessons", "SwimmingLessonsUnlockedBy", Old("NeedSwimmingLessons"),
@@ -101,6 +102,8 @@ namespace SwimmingLessonsMod
             ClimbHeight = Config.Bind("Swimming", "ClimbOutHeight", 1.6f, new ConfigDescription(
                 "How high above the water (or quicksand) you can climb out onto a bank or ledge, in metres, by holding Jump and moving into it.",
                 new AcceptableValueRange<float>(0.5f, 3f)));
+            Config.Save();
+            Config.SaveOnConfigSet = true;
 
             LethalConfigSupport.TryRegister(Config, Description, Logger,
                 "General/Enabled", "Swimming/SwimSpeedPercent", "Swimming/RiseSpeed", "Swimming/SinkSpeed", "Swimming/ClimbOutHeight");
