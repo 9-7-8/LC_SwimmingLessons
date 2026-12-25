@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.2
+- Code clean-up; no change in behaviour.
+
 ## 0.3.1
 - Lighter on the game, nothing changes in play. The check for whether the crew has bought a lesson ran several times a frame and searched the game's whole list of ship upgrades each time (well over 100 entries in a big pack); it now remembers where each lesson is in that list. The two lessons are also no longer put in a new list every frame.
 - The settings file is written once at start-up instead of once per setting.

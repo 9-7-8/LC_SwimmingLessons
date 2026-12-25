@@ -24,6 +24,13 @@ namespace SwimmingLessonsMod
     {
         internal const float DeepEnough = 1.1f;     // water deeper than this at your feet: swimming (about chest high)
         const float EyesAbove = 0.35f;               // floating: eyes this far above the surface
+        const float ClimbMinDepth = 0.15f;           // in water, a climb out starts only with the feet this far under
+        const float FallBraking = 30f;               // a fall into water loses this much speed a second (m/s per s)
+        const float FallSpeedFloor = -20f;           // the lowest uncapped fall speed handed to the game while swimming
+        const int GameWaterPercent = 31;              // the game's own speed in water, in percent of walking speed
+        const float FeetProbe = 0.2f, ChestProbe = 0.9f;   // heights above the feet where water and sand are looked for
+        const float SandProbeRadius = 0.4f;
+        const float KneeHeight = 0.4f, ChestHeight = 1.2f, BankReach = 0.45f;   // the two rays that look for a bank ahead
 
         // what the last frame decided (the game test reads these)
         internal static bool Swimming, Climbing, InWater, InSand, FloatingInSand;
@@ -45,7 +52,7 @@ namespace SwimmingLessonsMod
             changedMultiplier = false;
             var p = __instance;
             if (GameNetworkManager.Instance == null || p != GameNetworkManager.Instance.localPlayerController) return;
-            Lessons.Watch(p);
+            Lessons.Watch();
             Swimming = Climbing = InWater = InSand = FloatingInSand = false;
             if (!Plugin.On) return;
             if (p.isPlayerDead || !p.isPlayerControlled || p.isClimbingLadder || p.inSpecialInteractAnimation
@@ -68,7 +75,7 @@ namespace SwimmingLessonsMod
             Vector3 moveDir = MoveDirection(p);
             bool intoBank = jumpHeld && moveDir.sqrMagnitude > 0.01f && Blocked(p, moveDir);
             bool sliding = jumpHeld && p.isPlayerSliding && p.thisController.isGrounded;
-            Climbing = (intoBank || sliding) && (goingOn ? p.transform.position.y < surface + Plugin.ClimbHeight.Value : !water || depth > 0.15f);
+            Climbing = (intoBank || sliding) && (goingOn ? p.transform.position.y < surface + Plugin.ClimbHeight.Value : !water || depth > ClimbMinDepth);
             if (Climbing) { climbFrame = Time.frameCount; climbSurface = surface; }
             if (goingOn && !Climbing) return;
             FloatingInSand = sand && jumpHeld;
@@ -85,17 +92,17 @@ namespace SwimmingLessonsMod
             // a fall into water slows quickly. Only a real fall: once swimming, start from our own speed, because the game
             // sets fallValue to -7 on the ground and again the moment you leave it without a jump (isFallingNoJump)
             float from = lastFrame == Time.frameCount - 1 ? lastV : p.fallValue;
-            if (!p.thisController.isGrounded && from < v - 1f) v = Mathf.MoveTowards(from, v, 30f * dt);
+            if (!p.thisController.isGrounded && from < v - 1f) v = Mathf.MoveTowards(from, v, FallBraking * dt);
             lastV = v; lastFrame = Time.frameCount;
             p.fallValue = v;
-            p.fallValueUncapped = Mathf.Max(v, -20f);
+            p.fallValueUncapped = Mathf.Max(v, FallSpeedFloor);
             p.takingFallDamage = false;
 
             if (water)
             {
                 // across: SwimSpeedPercent of walking speed instead of the game's ~31%
                 // never slower than the player already moves here (Lategame Upgrades' Rubber Boots lower or clear the slow-down)
-                float pct = Mathf.Clamp(Plugin.SwimSpeed.Value, 31, 100) / 100f;
+                float pct = Mathf.Clamp(Plugin.SwimSpeed.Value, GameWaterPercent, 100) / 100f;
                 bool slowed = p.isMovementHindered > 0 || p.movementHinderedPrev > 0;
                 float now = slowed ? 1f / (2f * Mathf.Max(p.hinderedMultiplier, 0.01f)) : 1f;
                 if (now < pct)
@@ -111,6 +118,7 @@ namespace SwimmingLessonsMod
 #endif
         }
 
+        /// <summary>After the game's Update, even when it threw: the speed multiplier changed for this frame goes back.</summary>
         static Exception Finalizer(PlayerControllerB __instance, Exception __exception)
         {
             if (changedMultiplier) { __instance.hinderedMultiplier = savedMultiplier; changedMultiplier = false; }
@@ -133,7 +141,7 @@ namespace SwimmingLessonsMod
             var q = col.GetComponent<QuicksandTrigger>();
             if (q != null && (!q.isWater || q.isInsideWater != p.isInsideFactory)) return false;
             Vector3 feet = p.transform.position;
-            if (!Inside(col, feet + Vector3.up * 0.2f) && !Inside(col, feet + Vector3.up * 0.9f)) return false;
+            if (!Inside(col, feet + Vector3.up * FeetProbe) && !Inside(col, feet + Vector3.up * ChestProbe)) return false;
             surface = Top(col, feet);
             return true;
         }
@@ -143,7 +151,7 @@ namespace SwimmingLessonsMod
         {
             col = null; surface = 0f;
             Vector3 feet = p.transform.position;
-            int n = Physics.OverlapCapsuleNonAlloc(feet - Vector3.up * 0.2f, feet + Vector3.up * 0.9f, 0.4f, hits, ~0, QueryTriggerInteraction.Collide);
+            int n = Physics.OverlapCapsuleNonAlloc(feet - Vector3.up * FeetProbe, feet + Vector3.up * ChestProbe, SandProbeRadius, hits, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < n; i++)
             {
                 var c = hits[i];
@@ -157,6 +165,8 @@ namespace SwimmingLessonsMod
             return false;
         }
 
+        /// <summary>The height of the collider's surface straight above (or below) a point; its highest point when a ray
+        /// from above misses it.</summary>
         static float Top(Collider col, Vector3 at)
         {
             float top = col.bounds.max.y;
@@ -166,6 +176,7 @@ namespace SwimmingLessonsMod
 
         static bool Inside(Collider col, Vector3 point)
         {
+            // ClosestPoint only works on these shapes; for the rest the bounding box has to do
             bool closestWorks = col is BoxCollider || col is SphereCollider || col is CapsuleCollider || (col is MeshCollider m && m.convex);
             if (!closestWorks) return col.bounds.Contains(point);
             return (col.ClosestPoint(point) - point).sqrMagnitude < 0.0004f;
@@ -182,7 +193,7 @@ namespace SwimmingLessonsMod
                 if (jump == null) jump = InputSystem.actions?.FindAction("Jump");
                 return jump != null && jump.IsPressed();
             }
-            catch { return false; }
+            catch { return false; }   // asked every frame: no input system (yet) is the same as Jump not held
         }
 
         static Vector3 MoveDirection(PlayerControllerB p)
@@ -200,11 +211,11 @@ namespace SwimmingLessonsMod
         /// <summary>Something solid just ahead at knee or chest height: a bank, a ledge, a wall.</summary>
         static bool Blocked(PlayerControllerB p, Vector3 dir)
         {
-            float reach = p.thisController.radius + 0.45f;
+            float reach = p.thisController.radius + BankReach;
             int mask = StartOfRound.Instance.collidersAndRoomMaskAndDefault;
             Vector3 feet = p.transform.position;
-            return Physics.Raycast(feet + Vector3.up * 0.4f, dir, reach, mask, QueryTriggerInteraction.Ignore)
-                || Physics.Raycast(feet + Vector3.up * 1.2f, dir, reach, mask, QueryTriggerInteraction.Ignore);
+            return Physics.Raycast(feet + Vector3.up * KneeHeight, dir, reach, mask, QueryTriggerInteraction.Ignore)
+                || Physics.Raycast(feet + Vector3.up * ChestHeight, dir, reach, mask, QueryTriggerInteraction.Ignore);
         }
     }
 

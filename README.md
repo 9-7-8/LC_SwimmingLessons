@@ -31,7 +31,7 @@ All settings show in [LethalConfig](https://thunderstore.io/c/lethal-company/p/A
 
 The Company R&D choice (her answer to queue question 39, 2026-12-08) lives in this mod: each lesson is its own project, researched with floaty scrap (Company R&D's `floaty` tag, like the Float Vest). The host sends both modes and prices to each joining player (named message, an int per mode since 0.2.0).
 
-Seven Harmony patches in all: `PlayerControllerB.Update` (prefix + finalizer), `PlayerControllerB.CheckConditionsForSinkingInQuicksand` (postfix), `Terminal.Start` (postfix), `Terminal.TextPostProcess` (prefix), `Terminal.LoadNewNodeIfAffordable` (prefix), `StartOfRound.Start` (postfix) and `StartOfRound.OnDestroy` (prefix).
+Eight Harmony patches on six game methods: `PlayerControllerB.Update` (prefix + finalizer), `PlayerControllerB.CheckConditionsForSinkingInQuicksand` (postfix), `Terminal.Start` (postfix), `Terminal.TextPostProcess` (prefix), `Terminal.LoadNewNodeIfAffordable` (prefix), `StartOfRound.Start` (postfix) and `StartOfRound.OnDestroy` (prefix).
 
 **Water.** The game's water is a trigger collider with a `QuicksandTrigger` whose `isWater` is set (on March, 200 m boxes named KillTrigger). While you touch it the game keeps it in `PlayerControllerB.underwaterCollider`, slows you (`isMovementHindered`, `hinderedMultiplier *= 1.6`, speed divided by 2 x 1.6) and drowns you while the camera is inside its bounds (`SetFaceUnderwaterFilters`). Swimming Lessons uses that same field: you're in water when your body is inside that collider (`Collider.ClosestPoint`, or the bounds for a non-convex mesh), and the surface is found by a ray down onto the collider at your position. Another mod's water that sets `underwaterCollider` the same way (Liminal Pools' pools, itolib's water zones) counts too. It doesn't add or change any water.
 
@@ -57,6 +57,8 @@ Seven Harmony patches in all: `PlayerControllerB.Update` (prefix + finalizer), `
 **Known limits.** No swimming animation: other players see you standing or falling in the water. The lessons are found by name, but saves store upgrades by their place in the game's list, which LethalLib fills in mod load order: adding or removing other mods that add store upgrades can move them (true of every LethalLib upgrade).
 
 ## Testing
+
+0.3.2 (2026-12-25): code clean-up only (named constants, comments); built, **not run in the game**.
 
 0.3.1 (2026-12-24): built and checked in code only; **not run in the game**. No change in behaviour: `Lesson.Id` remembers the upgrade's place in `unlockablesList.unlockables` and checks that entry's name before trusting it (it searched the whole list with `FindIndex` and a new delegate up to five times a frame for a lesson sold in the store), `Lessons.All` is one array made in `Register` (it was a new array on every read, once a frame from `Watch`), and the nine settings are bound with `SaveOnConfigSet` off and saved once. To check: one `--swimlessons-test` run without Company R&D (the Store path: `unlockables_registered`, the terminal checks, buying, and the bought tip all go through `Id`).
 

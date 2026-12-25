@@ -18,7 +18,7 @@ namespace SwimmingLessonsMod
     [BepInDependency(Lessons.CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.swimminglessons", Name = "Swimming Lessons", Version = "0.3.1";
+        public const string Guid = "nine78.swimminglessons", Name = "Swimming Lessons", Version = "0.3.2";
         internal const string Description = "Swim in water and climb out of ditches; float up out of quicksand. Research Swimming Lessons and Sand Lessons with Company R&D, or buy them in the store without it (or make them free in the settings).";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled;
@@ -28,8 +28,8 @@ namespace SwimmingLessonsMod
 
         internal static bool On => Enabled == null || Enabled.Value;
 
-        /// <summary>0.1.0's on/off NeedX setting, if the file still has it: off (free) becomes Free, else the default
-        /// (CompanyRnD since 0.3.0). The old line is then dropped from the file.</summary>
+        /// <summary>Settings files from 0.1.0 have an on/off NeedX setting: off (free) becomes Free, anything else the
+        /// default. The old line is then dropped from the file.</summary>
         Unlock Old(string key)
         {
             try
@@ -42,11 +42,11 @@ namespace SwimmingLessonsMod
                 Log.LogInfo($"Settings from 0.1.0: {key} = {(need ? "true" : "false")} becomes {(need ? Unlock.CompanyRnD : Unlock.Free)}.");
                 return need ? Unlock.CompanyRnD : Unlock.Free;
             }
-            catch { return Unlock.CompanyRnD; }
+            catch { return Unlock.CompanyRnD; }   // BepInEx's list of old lines couldn't be read: the same as no old line
         }
 
-        /// <summary>0.3.0 (the owner's pack rule: scrap buys progression): a settings file from 0.2.x that still has the old
-        /// default (Store, written as "# Default value: Store") moves to the new default, CompanyRnD, once. Store set by hand
+        /// <summary>A settings file from 0.2.x that still has that version's default (Store, written as
+        /// "# Default value: Store") moves to today's default, CompanyRnD, once. Store set by hand
         /// looks the same and moves too (set it again to keep it). Without Company R&amp;D CompanyRnD sells them anyway.</summary>
         static bool OldDefault(string[] file, string key)
         {
@@ -74,7 +74,9 @@ namespace SwimmingLessonsMod
         {
             Log = Logger;
             string[] file = null;
-            try { if (System.IO.File.Exists(Config.ConfigFilePath)) file = System.IO.File.ReadAllLines(Config.ConfigFilePath); } catch { }
+            // read before the first Bind, which rewrites the file with today's defaults
+            try { if (System.IO.File.Exists(Config.ConfigFilePath)) file = System.IO.File.ReadAllLines(Config.ConfigFilePath); }
+            catch { /* an unreadable file is treated as a new one: nothing to move */ }
             bool oldSwim = OldDefault(file, "SwimmingLessonsUnlockedBy"), oldSand = OldDefault(file, "SandLessonsUnlockedBy");
             Config.SaveOnConfigSet = false;   // the settings file is written once below, not once per Bind
             Enabled = Config.Bind("General", "Enabled", true,

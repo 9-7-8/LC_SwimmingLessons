@@ -4,8 +4,7 @@ using System.Collections.Generic;
 namespace SwimmingLessonsMod
 {
     /// <summary>A type by its full name, from any loaded mod, without AccessTools.TypeByName: that one lists every type of every loaded
-    /// assembly on each call (and logs each assembly it can't read), which took seconds per call in a pack of 260 mods (measured 2026-12-19:
-    /// a monster's first spawn froze the game for 21 s). This asks each assembly for the one name, and remembers the answer; a type that
+    /// assembly on each call (and logs each assembly it can't read), which takes seconds per call in a big pack. This asks each assembly for the one name, and remembers the answer; a type that
     /// wasn't found is only looked for again once another assembly has loaded.</summary>
     internal static class TypeFinder
     {

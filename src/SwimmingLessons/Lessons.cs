@@ -11,7 +11,7 @@ using UnityEngine;
 namespace SwimmingLessonsMod
 {
     /// <summary>One lesson: Swimming Lessons (water) or Sand Lessons (quicksand). With Company R&amp;D it's a research project
-    /// of its own (the default since 0.3.0, the owner's pack rule "money buys gear, scrap buys progression"). Otherwise it's
+    /// of its own (the default). Otherwise it's
     /// bought: a game ship upgrade underneath (LethalLib, spawns nothing: unlockableType 1, spawnPrefab off, no prefab), so the
     /// game's own code buys it, tells every player, saves it and clears it when the crew is fired; but it's listed as a line of
     /// its own in the store's item list (in a SWIMMING LESSONS section with Store Sections), never in SHIP UPGRADES.
@@ -29,7 +29,7 @@ namespace SwimmingLessonsMod
         internal int? HostPrice;
         internal bool? LastOwned;
 
-        /// <summary>The host's way to get it (Store, Free or Company R&amp;D research; CompanyRnD by default since 0.3.0).
+        /// <summary>The host's way to get it (Store, Free or Company R&amp;D research; CompanyRnD by default).
         /// CompanyRnD without Company R&amp;D works as Store and says so once in the log.</summary>
         internal Unlock Mode
         {
@@ -95,6 +95,7 @@ namespace SwimmingLessonsMod
                 {
                     case Api.Control.Free: return true;
                     case Api.Control.OtherMod:
+                        // asked every frame, so a failing other mod isn't logged; the player then swims rather than drowns
                         try { return Api.OtherModUnlocks == null || Api.OtherModUnlocks(Name); }
                         catch { return true; }
                     default:
@@ -102,6 +103,7 @@ namespace SwimmingLessonsMod
                         {
                             case Unlock.Free: return true;
                             case Unlock.CompanyRnD:
+                                // asked every frame, so a failing Company R&D isn't logged; not researched until it answers
                                 try { return Lessons.Researched(ResearchId); } catch { return false; }
                             default: return Owned;
                         }
@@ -125,6 +127,10 @@ namespace SwimmingLessonsMod
         internal static bool HasCrd => Researched != null;
         internal static System.Func<string, bool> Researched;
         internal static bool warnedNoCrd;
+        /// <summary>Company R&amp;D's tag for both projects: things that float (the Float Vest's tag).</summary>
+        const string ResearchTag = "floaty";
+        /// <summary>The longest answer the terminal lets the player type on each page (maxCharactersToType).</summary>
+        const int BuyPageChars = 35, BoughtPageChars = 15, InfoPageChars = 25;
         const string AskMsg = Plugin.Guid + ".ask", SettingsMsg = Plugin.Guid + ".settings";
 
         internal static Lesson Swim, Sand;
@@ -141,14 +147,22 @@ namespace SwimmingLessonsMod
         {
             Swim = new Lesson
             {
-                Name = "Swimming Lessons", Word = "swimming", ModeEntry = Plugin.SwimMode, ResearchId = "swimminglessons.swim", PriceEntry = Plugin.SwimPrice,
+                Name = "Swimming Lessons",
+                Word = "swimming",
+                ModeEntry = Plugin.SwimMode,
+                ResearchId = "swimminglessons.swim",
+                PriceEntry = Plugin.SwimPrice,
                 Short = "Swim: hold Jump in water to rise and float, swim faster, and climb out onto banks.",
                 About = "The whole crew learns to swim. In water, hold Jump to rise to the surface and stay there, swim faster than wading, and hold Jump while moving into a bank or ledge to climb out.",
                 Bought = "The crew can swim now. In water, hold Jump to rise; hold Jump and move into a bank to climb out.",
             };
             Sand = new Lesson
             {
-                Name = "Sand Lessons", Word = "sand", ModeEntry = Plugin.SandMode, ResearchId = "swimminglessons.sand", PriceEntry = Plugin.SandPrice,
+                Name = "Sand Lessons",
+                Word = "sand",
+                ModeEntry = Plugin.SandMode,
+                ResearchId = "swimminglessons.sand",
+                PriceEntry = Plugin.SandPrice,
                 Short = "Swim in sand: hold Jump in quicksand to float up instead of sinking, and climb out of sand pits.",
                 About = "Swimming lessons, but for quicksand. Hold Jump in quicksand to float up instead of sinking and walk out at full speed; hold Jump while moving into the edge of a sand pit to climb out.",
                 Bought = "The crew can swim in sand now. In quicksand, hold Jump to float up; hold Jump and move into the edge to climb out.",
@@ -156,13 +170,13 @@ namespace SwimmingLessonsMod
             All = new[] { Swim, Sand };
             if (Chainloader.PluginInfos.ContainsKey(CrdGuid))
             {
-                // each lesson is a Company R&D project of its own (Q39); Float Vest's tag, things that float
+                // each lesson is a Company R&D project of its own
                 try
                 {
                     var api = TypeFinder.Find("CompanyRnD.Api");
                     var add = AccessTools.Method(api, "AddUnlock");
                     foreach (var l in All)
-                        add.Invoke(null, new object[] { l.ResearchId, l.Name, l.Short, new[] { "floaty" }, null });
+                        add.Invoke(null, new object[] { l.ResearchId, l.Name, l.Short, new[] { ResearchTag }, null });
                     Researched = AccessTools.MethodDelegate<System.Func<string, bool>>(AccessTools.Method(api, "IsResearched"));
                 }
                 catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't add the lessons to Company R&D's research (CompanyRnD works as Store): " + e.Message); Researched = null; warnedNoCrd = true; }
@@ -171,13 +185,19 @@ namespace SwimmingLessonsMod
             {
                 l.Item = new UnlockableItem
                 {
-                    unlockableName = l.Name, unlockableType = 1, spawnPrefab = false, prefabObject = null,
-                    IsPlaceable = false, alwaysInStock = true, canBeStored = false, maxNumber = 1,
+                    unlockableName = l.Name,
+                    unlockableType = 1,
+                    spawnPrefab = false,
+                    prefabObject = null,
+                    IsPlaceable = false,
+                    alwaysInStock = true,
+                    canBeStored = false,
+                    maxNumber = 1,
                 };
-                l.BuyNode1 = Node(l.Word + "BuyNode1", $"You have requested to sign the crew up for {l.Name}.\nTotal cost: [totalCost].\n\nPlease CONFIRM or DENY.\n\n", 35);
-                l.BuyNode2 = Node(l.Word + "BuyNode2", $"The crew has finished {l.Name}! Your new balance is [playerCredits].\n\n{l.Bought}\n\n", 15);
-                l.InfoNode = Node(l.Word + "InfoNode", $"{l.Name.ToUpperInvariant()}\n\n{l.About}\n\nKept until the crew is fired.\n\n", 25);
-                l.FreeNode = Node(l.Word + "FreeNode", $"No need: everyone on this ship already has {l.Name}.\n\n", 25);
+                l.BuyNode1 = Node(l.Word + "BuyNode1", $"You have requested to sign the crew up for {l.Name}.\nTotal cost: [totalCost].\n\nPlease CONFIRM or DENY.\n\n", BuyPageChars);
+                l.BuyNode2 = Node(l.Word + "BuyNode2", $"The crew has finished {l.Name}! Your new balance is [playerCredits].\n\n{l.Bought}\n\n", BoughtPageChars);
+                l.InfoNode = Node(l.Word + "InfoNode", $"{l.Name.ToUpperInvariant()}\n\n{l.About}\n\nKept until the crew is fired.\n\n", InfoPageChars);
+                l.FreeNode = Node(l.Word + "FreeNode", $"No need: everyone on this ship already has {l.Name}.\n\n", InfoPageChars);
                 Unlockables.RegisterUnlockable(l.Item, StoreType.ShipUpgrade, l.BuyNode1, l.BuyNode2, l.InfoNode, l.PriceEntry.Value);
             }
             StoreSectionsSupport.Register();
@@ -264,6 +284,7 @@ namespace SwimmingLessonsMod
         }
 
         // ---------------- the host's settings to every client ----------------
+        /// <summary>A lobby has started: forget the last host's settings, and listen for (host: answer requests for) this one's.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void Hook()
         {
@@ -295,6 +316,7 @@ namespace SwimmingLessonsMod
             Apply();
         }
 
+        /// <summary>The lobby is closing: stop listening, so the next lobby's handlers are the only ones.</summary>
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {
@@ -329,7 +351,7 @@ namespace SwimmingLessonsMod
 
         /// <summary>Called every frame for the local player: the moment a lesson is bought, everyone gets the game's
         /// tip. The first look at a lobby (a loaded save) only notes the state.</summary>
-        internal static void Watch(PlayerControllerB local)
+        internal static void Watch()
         {
             if (StartOfRound.Instance == null || !HeardHost) return;
             foreach (var l in All)
