@@ -2,39 +2,69 @@
 
 **Stop drowning in ditches. Stop dying in quicksand. Learn to swim.**
 
-Fell into March's river? Stuck at the bottom of a water ditch on a modded moon, wading at a crawl while the clock (and your air) runs out? Stepped into a quicksand pit after the rain and watched yourself sink? In Lethal Company you can't swim: you walk along the bottom at a third of your speed, the banks are too steep to jump up, 12 seconds with your head under water kills you, and quicksand never lets go.
+Fell into March's river? Stuck at the bottom of a water ditch on a modded moon, wading at a crawl while your air runs
+out? Stepped into a quicksand pit after the rain and watched yourself sink? In Lethal Company you can't swim. Swimming
+Lessons fixes that, and makes it something the crew earns.
 
-**Swimming Lessons** fixes that, and makes it something the crew earns:
+## What you get
 
-- **Swim up.** Hold Jump in water to rise to the surface and float with your head above water. No more drowning while you look for a way out.
-- **Swim faster** than the game's slow wading (60% of walking speed by default; heavy loot still slows you).
-- **Climb out of ditches.** Hold Jump and move into a bank or ledge to pull yourself out, even in shallow water where the game won't let you jump.
-- **Water breaks your fall.** Drop into deep water and you won't take fall damage.
-- **Sand Lessons.** Hold Jump in quicksand and you float back up instead of sinking to your death.
-- **Earn the lessons** and the whole crew learns. **With Company R&D** each lesson is a research project of its own, paid in scrap (things that float). **Without it**, buy them at the terminal (`buy swimming`, $150, and `buy sand`, $100); they're in their own SWIMMING LESSONS section if you have Store Sections. Kept in your save, lost when you get fired. Don't want either? One setting per lesson makes it free from the start.
+- **Swim up.** Hold Jump in water to rise to the surface and float with your eyes above the water, so the drowning
+  stops. Let go and you sink slowly.
+- **Swim faster** than the game's wading: 60% of walking speed by default (the game's own is about 31%). Heavy loot
+  still slows you, and you can't sprint in water.
+- **Climb out of ditches.** Hold Jump and move into a bank or ledge to rise up to 1.6 m above the water or sand and over
+  the edge, even in shallow water where the game won't let you jump.
+- **Water breaks your fall.** Drop into deep water and you take no fall damage.
+- **Sand Lessons.** Hold Jump in quicksand and you stop sinking and float back up. Let go and you sink again.
+- **The crew earns both lessons.** With [Company R&D](https://github.com/9-7-8/company-rnd) each lesson is a research
+  project of its own, paid in scrap that floats. Without it, buy them at the terminal: `buy swimming` ($150) and
+  `buy sand` ($100). Once earned, everyone gets a tip and the whole crew can do it. Lessons are kept in the save and lost
+  when the crew is fired. One setting per lesson makes it free from the start.
 
-Everyone in the lobby needs the mod. The host's prices and lesson settings count for everyone. All settings are in LethalConfig if you have it.
+## What it needs
+
+- Lethal Company v81, [BepInEx 5](https://thunderstore.io/c/lethal-company/p/BepInEx/BepInExPack/) and
+  [LethalLib](https://thunderstore.io/c/lethal-company/p/Evaisa/LethalLib/).
+- **Everyone in the lobby needs it.** The host's lesson settings and prices count for everyone. The swimming speeds are
+  each player's own.
+- Works with [Company R&D](https://github.com/9-7-8/company-rnd) (lessons become research),
+  [Store Sections](https://github.com/9-7-8/LC_StoreSections) (the store lines get a SWIMMING LESSONS section),
+  [LethalConfig](https://thunderstore.io/c/lethal-company/p/AinaVT/LethalConfig/) (settings in game),
+  [LobbyCompatibility](https://thunderstore.io/c/lethal-company/p/BMX/LobbyCompatibility/) and Lategame Upgrades
+  (Rubber Boots and Oxygen Canisters keep working). Other mods' water counts too when it uses the game's own water
+  trigger.
 
 ## Settings
-- **SwimmingLessonsUnlockedBy** / **SandLessonsUnlockedBy** (CompanyRnD): CompanyRnD = researched with Company R&D (bought in the store if Company R&D isn't installed); Store = bought first; Free = everyone can from the start.
-- **SwimmingLessonsPrice** (150) / **SandLessonsPrice** (100): the store prices.
-- **SwimSpeedPercent** (60), **RiseSpeed** (2.5), **SinkSpeed** (0.8), **ClimbOutHeight** (1.6 m).
+
+In the BepInEx config (`nine78.swimminglessons.cfg`) or LethalConfig's menu.
+
+- `SwimmingLessonsUnlockedBy` / `SandLessonsUnlockedBy` (default `CompanyRnD`): `CompanyRnD` = researched with Company
+  R&D, or bought in the store if Company R&D isn't installed. `Store` = bought at the terminal. `Free` = everyone can
+  from the start.
+- `SwimmingLessonsPrice` (150) / `SandLessonsPrice` (100): the store prices.
+- `SwimSpeedPercent` (60), `RiseSpeed` (2.5), `SinkSpeed` (0.8), `ClimbOutHeight` (1.6 m), and `Enabled`.
+
+## Install
+
+Download the zip from the [releases page](https://github.com/9-7-8/LC_SwimmingLessons/releases) and import it in your
+mod manager (r2modman or Gale: import local mod), or copy the zip's `BepInEx` folder into the game folder.
+
+## Known limits
+
+- There is no swimming animation: other players see you standing or falling in the water.
+- Adding or removing other mods that add store upgrades can move a bought lesson in an existing save. This is true of
+  every upgrade added through LethalLib.
 
 ## Testing
-Tested with automated game runs on March, with and without Lategame Upgrades (see the collapsed table below): locked before buying, buying, rising and floating without drowning, sinking, climbing out onto a ledge and out of shallow ditch water, a fall into deep water, sinking in the game's own rainy-weather quicksand and floating back out, and a two-player LAN run where one player buys and both can swim. Not yet played by two people.
 
-<details><summary>Every test run</summary>
+Tested with automated game runs on rainy March: locked before earning, buying and researching, rising and floating
+without drowning, sinking, climbing out, a fall into deep water, floating out of the game's own quicksand, and a
+two-copy LAN run where one player buys and both can swim. The newest builds have not been run in the game, including
+the store lines in their own section. Not yet played by two people. Flooded weather, water inside a facility and modded
+moons' water have not been tested.
 
-| Date | Setup | Result |
-|---|---|---|
-| 2026-12-08 | One player, March, rainy, with Lategame Upgrades | All 17 checks pass |
-| 2026-12-08 | One player, March, rainy, without Lategame Upgrades (store) | All 21 checks pass |
-| 2026-12-08 | With Company R&D and Modpack Harmonizer, each of its three choices | All pass |
-| 2026-12-08 | Two copies over LAN: the second player buys | Both have it; the buyer floats |
-| 2026-12-08 | 0.2.0 with Company R&D, lessons set to CompanyRnD | Locked until researched, then swim and sand work (one run's sand spot never sank; the rerun passed all) |
-| 2026-12-08 | 0.2.0 without Company R&D, set to CompanyRnD | Sold in the store instead, one warning; all 21 checks pass |
-| 2026-12-08 | 0.2.0, two copies over LAN | Both have it; the buyer floats; 0 differences |
+## Licence
 
-</details>
+[GPL-3.0](https://github.com/9-7-8/LC_SwimmingLessons/blob/HEAD/LICENSE). The icon is our own drawing.
 
-Source, how it works and every test run: [github.com/9-7-8/LC_SwimmingLessons](https://github.com/9-7-8/LC_SwimmingLessons).
+Developers: see [DEVELOPERS.md](https://github.com/9-7-8/LC_SwimmingLessons/blob/HEAD/DEVELOPERS.md).
